@@ -28,7 +28,7 @@
 
 <section id="ar">
   <h1>سياسة الخصوصية لتطبيق «حافظة الأسرار»</h1>
-  <p class="muted">آخر تحديث: 8 نوفمبر 2026 · الناشر: JoTech Apps · com.aaa78jotech.vault</p>
+  <p class="muted">آخر تحديث: 30 نوفمبر 2026 · الناشر: JoTech Apps · com.aaa78jotech.vault</p>
 
   <p>«حافظة الأسرار» تطبيق يخفي صورك وفيديوهاتك وملفاتك بتشفيرها على هاتفك، ويمكن اختياريًا أن يظهر كآلة حاسبة تعمل فعلاً. التطبيق لا يتصل بالإنترنت ولا يطلب إذن الإنترنت.</p>
 
@@ -40,6 +40,8 @@
     <li>الملفات التي تخفيها تُشفَّر بخوارزمية AES-256 وتُحفظ <strong>داخل مساحة التطبيق الخاصة على هاتفك فقط</strong>. أسماء الملفات وأنواعها مشفّرة أيضاً.</li>
     <li>مفتاح التشفير محمي بالرمز أو النمط أو كلمة السر التي تختارها (وبالبصمة إن فعّلتها عبر Android Keystore). لا نعرف رمزك ولا نستطيع فتح ملفاتك.</li>
     <li>النسخ الاحتياطي التلقائي إلى السحابة معطّل. «النسخة الاحتياطية المشفّرة» تُنشأ فقط عندما تطلبها أنت، وتُحفظ في المكان الذي تختاره، مشفّرة بكلمة سر تختارها.</li>
+    <li><strong>سلة المحذوفات:</strong> الملفات التي تحذفها داخل التطبيق تبقى مشفّرة في السلة على هاتفك 30 يوماً ثم تُحذف نهائياً، ويمكنك استرجاعها أو حذفها نهائياً قبل ذلك.</li>
+    <li><strong>الإخفاء السريع من «مشاركة»:</strong> الملف يُشفَّر فوراً على هاتفك دون فتح التطبيق، ولا يمكن فتحه إلا برمزك.</li>
     <li>عند حذف التطبيق أو مسح بياناته تُحذف الملفات المخفية نهائياً، إلا إن كانت لديك نسخة احتياطية.</li>
   </ul>
 
@@ -50,6 +52,17 @@
     <li><strong>مكان الملف الأصلي:</strong> يحفظ التطبيق اسم المجلد الذي جاء منه الملف (مثل DCIM/Camera) داخل الخزنة المشفّرة، ليتمكن من «إرجاعه إلى مكانه» عند طلبك.</li>
     <li><strong>اختيار الملفات والمشاركة:</strong> يقرأ التطبيق الملفات التي تختارها أنت أو ترسلها إليه بزر «مشاركة» فقط، ليشفّرها.</li>
     <li><strong>تأكيد الإخفاء:</strong> عند طلبك فقط، يُزال الملف الأصلي من المعرض بعد نقله مشفّرًا إلى الخزنة. يعرض Android نافذته الرسمية لذلك، إلا إذا سمحت للتطبيق بإذن «إدارة الوسائط» (اختياري، Android 12 فما فوق) فيتم الإخفاء مباشرة. يمكنك إلغاء هذا الإذن متى شئت من إعدادات الهاتف.</li>
+    <li><strong>الكاميرا (اختياري، «صورة المتطفّل»):</strong> مطفأة افتراضياً. إن فعّلتها أنت، تلتقط الكاميرا الأمامية صورة عند إدخال رمز خاطئ مرتين في شاشة قفل التطبيق. الصورة تُشفَّر فوراً وتُحفظ <strong>على هاتفك فقط</strong> داخل الخزنة، ولا تُرسل لأي جهة، ولا يراها إلا من يعرف رمزك. يمكنك إيقاف الميزة أو إلغاء إذن الكاميرا متى شئت.</li>
+  </ul>
+
+  <h2>قفل التطبيقات والحماية (اختياري)</h2>
+  <ul>
+    <li><strong>الوصول إلى بيانات الاستخدام:</strong> ليعرف التطبيق أي تطبيق فُتح الآن فيطلب رمزك على التطبيقات التي قفلتها. تُقرأ هذه المعلومة لحظياً على هاتفك فقط، ولا تُحفظ سجلاتها ولا تُرسل.</li>
+    <li><strong>الظهور فوق التطبيقات الأخرى:</strong> لعرض شاشة القفل فوق التطبيق المقفل.</li>
+    <li><strong>الإشعارات وخدمة تعمل في الخلفية:</strong> إشعار دائم صغير يُبقي القفل يعمل.</li>
+    <li><strong>المنبّهات الدقيقة والتشغيل عند بدء الهاتف:</strong> ليعود القفل وحده بعد إعادة التشغيل أو إذا أُوقف.</li>
+    <li><strong>مسؤول الجهاز:</strong> يُستخدم فقط لمنع حذف التطبيق أو إيقافه بدون رمزك. لا يقرأ التطبيق أي شيء ولا يغيّر أي إعداد عبر هذا الإذن، ويمكنك إيقافه من داخل التطبيق برمزك.</li>
+    <li><strong>ملف العمل («الحماية القصوى»):</strong> عند تفعيلك له فقط، يُنشأ ملف عمل على هاتفك لتجميد التطبيقات المحمية. لا يُرسل منه شيء، ويمكنك حذفه متى شئت من إعدادات الهاتف.</li>
   </ul>
 
   <h2>الأطفال</h2>
@@ -64,7 +77,7 @@
 
 <section id="en" class="en" dir="ltr" lang="en">
   <h1>Secrets Keeper Privacy Policy</h1>
-  <p class="muted">Last updated: November 8, 2026 · Publisher: JoTech Apps · com.aaa78jotech.vault</p>
+  <p class="muted">Last updated: November 30, 2026 · Publisher: JoTech Apps · com.aaa78jotech.vault</p>
 
   <p>Secrets Keeper hides your photos, videos and files by encrypting them on your phone, and can optionally look like a working calculator. The app does not connect to the internet and does not request the internet permission.</p>
 
@@ -76,6 +89,8 @@
     <li>Files you hide are encrypted with AES-256 and stored <strong>only in the app's private storage on your phone</strong>. File names and types are encrypted too.</li>
     <li>The encryption key is protected by the PIN you choose (and by your fingerprint through the Android Keystore, if you enable it). We do not know your PIN and cannot open your files.</li>
     <li>Automatic cloud backup is disabled. An "encrypted backup" is created only when you ask for it, saved where you choose and encrypted with a password you choose.</li>
+    <li><strong>Trash:</strong> files you delete inside the app stay encrypted in the trash on your phone for 30 days and are then deleted for good. You can restore them or delete them for good before that.</li>
+    <li><strong>Quick hide from "Share":</strong> the file is encrypted on your phone at once without opening the app, and can only be opened with your PIN.</li>
     <li>Uninstalling the app or clearing its data permanently deletes the hidden files, unless you have a backup.</li>
   </ul>
 
@@ -86,6 +101,17 @@
     <li><strong>Original location:</strong> the app keeps the name of the folder a file came from (for example DCIM/Camera) inside the encrypted vault, so it can "restore it to its original place" when you ask.</li>
     <li><strong>File picker and Share:</strong> the app reads only the files you pick or send to it with "Share", in order to encrypt them.</li>
     <li><strong>Confirm hide:</strong> only when you ask, the original is removed from the gallery after it has been encrypted into the vault. Android shows its own dialog for this, unless you allow the optional "Media management" permission (Android 12+), in which case hiding happens directly. You can revoke this permission any time in your phone settings.</li>
+    <li><strong>Camera (optional, "Intruder photo"):</strong> off by default. If you turn it on, the front camera takes a photo when a wrong PIN is entered twice on the app's lock screen. The photo is encrypted at once and kept <strong>on your phone only</strong> inside the vault; it is never sent anywhere and only someone with your PIN can see it. You can turn the feature off or revoke the camera permission any time.</li>
+  </ul>
+
+  <h2>App lock and protection (optional)</h2>
+  <ul>
+    <li><strong>Usage access:</strong> so the app knows which app was just opened and can ask for your PIN on the apps you locked. This is read live on your phone only; no history is kept or sent.</li>
+    <li><strong>Display over other apps:</strong> to show the lock screen over a locked app.</li>
+    <li><strong>Notifications and a background service:</strong> a small permanent notification keeps the lock running.</li>
+    <li><strong>Exact alarms and start at boot:</strong> so the lock comes back by itself after a restart or if it is stopped.</li>
+    <li><strong>Device admin:</strong> used only to prevent uninstalling or stopping the app without your PIN. The app reads nothing and changes no setting through it, and you can turn it off inside the app with your PIN.</li>
+    <li><strong>Work profile ("Max protection"):</strong> only if you turn it on, a work profile is created on your phone to freeze protected apps. Nothing is sent from it, and you can remove it any time in your phone settings.</li>
   </ul>
 
   <h2>Children</h2>
