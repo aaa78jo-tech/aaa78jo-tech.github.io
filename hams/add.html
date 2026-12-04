@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>همس · Hams</title>
+<style>
+  :root { --bg:#F3F5F2; --card:#FFFFFF; --ink:#142320; --muted:#55625F; --accent:#0B6E5B; --line:#DDE3E0; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0D1412; --card:#17201D; --ink:#E6EEEB; --muted:#93A39E; --accent:#13896F; --line:#2C3A36; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif; line-height:1.7; }
+  main { max-width:460px; margin:0 auto; padding:40px 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:28px 22px; text-align:center; }
+  .logo { width:64px; height:64px; border-radius:18px; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-size:30px; margin:0 auto 12px; }
+  h1 { font-size:22px; margin:6px 0; overflow-wrap:anywhere; }
+  p { color:var(--muted); margin:6px 0 18px; font-size:15px; }
+  a.btn { display:block; padding:14px; border-radius:14px; text-decoration:none; font-weight:700; font-size:16px; margin-top:10px; }
+  .primary { background:var(--accent); color:#fff; }
+  .ghost { border:1.5px solid var(--accent); color:var(--accent); }
+  .note { font-size:13px; margin-top:18px; }
+  .en { direction:ltr; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <div class="logo">ه</div>
+    <h1 id="title">دعوة على «همس»</h1>
+    <p id="sub">محادثة مشفّرة من طرف لطرف، بلا رقم هاتف.</p>
+    <a class="btn primary" id="open" href="#">افتح في همس</a>
+    <a class="btn ghost" href="https://play.google.com/store/apps/details?id=com.aaa78jotech.hams">ثبّت همس من Google Play</a>
+    <p class="note">لأندرويد. بعد التثبيت ارجع لهذه الصفحة واضغط «افتح في همس».<br>نسخة الآيفون قادمة قريباً.</p>
+    <p class="note en">Android only. After installing, come back and tap “Open in Hams”. iPhone version coming soon.</p>
+    <p class="note">🔒 هذه الصفحة لا تُرسل شيئاً لأي خادم: محتوى الدعوة يُقرأ داخل جهازك فقط.</p>
+  </div>
+</main>
+<script>
+  // الجزء بعد # لا يصل أبداً إلى الخادم؛ نقرأه هنا فقط لنعرض الاسم ونمرّره إلى التطبيق
+  (function () {
+    var code = (location.hash || "").slice(1).replace(/[^A-Za-z0-9_-]/g, "");
+    var open = document.getElementById("open");
+    if (!code) { open.style.display = "none"; return; }
+    open.href = "hams://add/" + code;
+    try {
+      var b64 = code.replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      var json = JSON.parse(decodeURIComponent(escape(atob(b64))));
+      if (json && typeof json.n === "string" && json.n.length) {
+        var t = document.getElementById("title");
+        t.textContent = json.n.slice(0, 30) + " يدعوك للتواصل على «همس»";
+      }
+    } catch (e) {}
+  })();
+</script>
+</body>
+</html>

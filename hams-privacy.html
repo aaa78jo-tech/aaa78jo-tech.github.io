@@ -28,12 +28,13 @@
 
 <section id="ar">
   <h1>سياسة الخصوصية لتطبيق «همس»</h1>
-  <p class="muted">آخر تحديث: 4 ديسمبر 2026 · الناشر: JoTech Apps</p>
+  <p class="muted">آخر تحديث: 5 ديسمبر 2026 · الناشر: JoTech Apps</p>
 
-  <p>«همس» تطبيق محادثة يعمل مباشرة من هاتف إلى هاتف عبر البلوتوث والواي فاي المباشر. لا يوجد لدينا أي سيرفر، ولا نستطيع رؤية رسائلك أو جهات اتصالك.</p>
+  <p>«همس» تطبيق محادثة يعمل مباشرة من هاتف إلى هاتف عبر البلوتوث والواي فاي المباشر، مع خيار اختياري للتواصل عبر الإنترنت من خلال «صندوق بريد أعمى». لا نستطيع في أي حال رؤية رسائلك أو جهات اتصالك.</p>
 
   <h2>البيانات التي نجمعها</h2>
-  <p><strong>لا شيء.</strong> لا نجمع أي بيانات شخصية، ولا نرسل أي معلومات إلى سيرفرات خاصة بنا أو بأي طرف ثالث. لا توجد حسابات، ولا يُطلب رقم هاتف أو بريد إلكتروني، ولا توجد إعلانات أو أدوات تتبّع.</p>
+  <p><strong>لا نجمع أي بيانات شخصية.</strong> لا توجد حسابات، ولا يُطلب رقم هاتف أو بريد إلكتروني، ولا توجد إعلانات أو أدوات تتبّع أو إحصاءات استخدام.</p>
+  <p>إذا فعّلت ميزة «التواصل عبر الإنترنت» (متوقفة افتراضياً)، تُحفظ رسائلك <strong>مشفّرة</strong> مؤقتاً على خادمنا حتى يستلمها صديقك. انظر قسم «نقل الرسائل» أدناه.</p>
 
   <h2>أين تُحفظ بياناتك</h2>
   <ul>
@@ -45,7 +46,12 @@
   </ul>
 
   <h2>نقل الرسائل</h2>
-  <p>تنتقل الرسائل مباشرة بين الهاتفين القريبين، وكل رسالة مشفّرة من طرف لطرف، فلا يقرأها إلا المرسل والمستقبل. لا يطلب التطبيق إذن الوصول إلى الإنترنت.</p>
+  <p>كل رسالة مشفّرة من طرف لطرف على هاتفك قبل خروجها، بمفتاح جديد لكل رسالة (بروتوكول Double Ratchet)، فلا يقرأها إلا المرسل والمستقبل.</p>
+  <ul>
+    <li><strong>القريبون:</strong> تنتقل الرسائل مباشرة بين الهاتفين عبر البلوتوث والواي فاي المباشر دون أي خادم.</li>
+    <li><strong>عبر الإنترنت (اختياري):</strong> إذا فعّلت «التواصل عبر الإنترنت» ولم يكن صديقك قريباً، تُرسل الرسالة المشفّرة إلى «صندوق بريد أعمى» يعمل على منصة Cloudflare Workers. يخزّن الخادم فقط: رقم صندوق عشوائياً، ووقت الإرسال، والبيانات المشفّرة. لا يعرف الخادم اسمك أو رقمك أو هوية صديقك، ولا يستطيع فك الرسائل، ولا يحفظ عناوين IP. تُحذف الرسائل فور استلامها، وما لم يُستلم يُحذف تلقائياً بعد 14 يوماً. كأي خدمة على الإنترنت، تعالج Cloudflare الاتصال تقنياً وفق <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">سياسة خصوصيتها</a>.</li>
+    <li><strong>الرابط الشخصي:</strong> عند مشاركتك رابطك الشخصي، يحتوي الرابط على اسمك الظاهر ومفتاحك العام فقط، ويُقرأ داخل الهاتف دون إرساله لأي خادم.</li>
+  </ul>
 
   <h2>الصلاحيات ولماذا نحتاجها</h2>
   <ul>
@@ -55,13 +61,21 @@
     <li><strong>الميكروفون:</strong> يُستخدم فقط أثناء تسجيلك رسالة صوتية بنفسك. التسجيل يُرسل مشفّراً إلى صديقك فقط.</li>
     <li><strong>الصور:</strong> تختار الصورة بنفسك من منتقي الصور في النظام، ولا يطلب التطبيق صلاحية الوصول إلى معرض صورك. تُزال بيانات الصورة المخفية (مثل الموقع) قبل إرسالها.</li>
     <li><strong>الإشعارات والخدمة في الخلفية:</strong> أثناء تشغيلك «الظهور» يعمل التطبيق في الخلفية ليستقبل الرسائل، ويُظهر إشعاراً باسم المرسل فقط دون نص الرسالة.</li>
+    <li><strong>الإنترنت:</strong> يُستخدم فقط إذا فعّلت «التواصل عبر الإنترنت»، لإرسال واستلام الرسائل المشفّرة من صندوق البريد الأعمى (كل 15 دقيقة تقريباً في الخلفية).</li>
+  </ul>
+
+  <h2>القفل ونقل الحساب والمشاركة</h2>
+  <ul>
+    <li><strong>رمز القفل ورمز الطوارئ:</strong> لا يُحفظ الرمز نفسه، بل بصمة منه مربوطة بعتاد الأمان في هاتفك. إدخال رمز الطوارئ يمسح كل بيانات التطبيق من الهاتف.</li>
+    <li><strong>نقل الحساب:</strong> ينتقل مباشرة بين هاتفيك عبر البلوتوث، مشفّراً بمفتاح لمرة واحدة داخل رمز QR، دون أي خادم.</li>
+    <li><strong>حافظة الأسرار:</strong> عند اختيارك «حفظ في الحافظة»، تُسلَّم نسخة مؤقتة لتطبيق «حافظة الأسرار» على هاتفك فقط، وتُمسح بعد دقيقتين.</li>
   </ul>
 
   <h2>خدمات Google</h2>
   <p>يستخدم التطبيق مكتبة Nearby Connections من خدمات Google Play الموجودة على هاتفك لإجراء الاتصال المحلي بين الأجهزة. تخضع خدمات Google Play لـ<a href="https://policies.google.com/privacy" rel="noopener">سياسة خصوصية Google</a>.</p>
 
   <h2>الأطفال</h2>
-  <p>التطبيق غير موجّه للأطفال دون 13 عاماً، ولا نجمع أي بيانات من أي مستخدم.</p>
+  <p>التطبيق غير موجّه للأطفال دون 13 عاماً، ولا نجمع أي بيانات شخصية من أي مستخدم.</p>
 
   <h2>التغييرات على هذه السياسة</h2>
   <p>إذا غيّرنا هذه السياسة سننشر النسخة الجديدة في هذه الصفحة مع تحديث التاريخ أعلاه.</p>
@@ -72,12 +86,13 @@
 
 <section id="en" class="en" dir="ltr" lang="en">
   <h1>Hams Privacy Policy</h1>
-  <p class="muted">Last updated: December 4, 2026 · Publisher: JoTech Apps</p>
+  <p class="muted">Last updated: December 5, 2026 · Publisher: JoTech Apps</p>
 
-  <p>Hams is a chat app that works directly from phone to phone over Bluetooth and Wi-Fi Direct. We run no servers, and we cannot see your messages or your contacts.</p>
+  <p>Hams is a chat app that works directly from phone to phone over Bluetooth and Wi-Fi Direct, with an optional Internet mode through a “blind mailbox”. In every case we cannot see your messages or your contacts.</p>
 
   <h2>Data we collect</h2>
-  <p><strong>None.</strong> We do not collect any personal data and we do not send any information to our own servers or to third parties. There are no accounts, no phone number or email is required, and there are no ads or trackers.</p>
+  <p><strong>We collect no personal data.</strong> There are no accounts, no phone number or email is required, and there are no ads, trackers or usage analytics.</p>
+  <p>If you turn on “Internet messaging” (off by default), your messages are stored <strong>encrypted</strong> on our server only until your friend receives them. See “How messages travel” below.</p>
 
   <h2>Where your data is stored</h2>
   <ul>
@@ -89,7 +104,12 @@
   </ul>
 
   <h2>How messages travel</h2>
-  <p>Messages go directly between nearby phones, and every message is end-to-end encrypted so only the sender and the recipient can read it. The app does not request internet access.</p>
+  <p>Every message is end-to-end encrypted on your phone before it leaves, with a new key for every message (Double Ratchet protocol), so only the sender and the recipient can read it.</p>
+  <ul>
+    <li><strong>Nearby:</strong> messages go directly between the two phones over Bluetooth and Wi-Fi Direct, with no server.</li>
+    <li><strong>Over the Internet (optional):</strong> if you turn on “Internet messaging” and your friend isn’t nearby, the encrypted message is sent to a “blind mailbox” running on Cloudflare Workers. The server stores only a random mailbox number, the time it was sent and the encrypted data. It does not know your name, number or who your friend is, cannot decrypt messages, and does not store IP addresses. Messages are deleted as soon as they are received; anything not received is deleted automatically after 14 days. Like any Internet service, Cloudflare technically processes the connection under its <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">privacy policy</a>.</li>
+    <li><strong>Personal link:</strong> when you share your personal link, it contains only your display name and your public key, and it is read on the phone without being sent to any server.</li>
+  </ul>
 
   <h2>Permissions and why we need them</h2>
   <ul>
@@ -99,13 +119,21 @@
     <li><strong>Microphone:</strong> used only while you record a voice message yourself. The recording is sent, encrypted, only to your friend.</li>
     <li><strong>Photos:</strong> you pick a photo yourself in the system photo picker; the app does not ask for access to your gallery. Hidden photo data (such as location) is removed before sending.</li>
     <li><strong>Notifications and background service:</strong> while “Visible” is on, the app runs in the background to receive messages, and shows a notification with the sender’s name only, never the message text.</li>
+    <li><strong>Internet:</strong> used only if you turn on “Internet messaging”, to send and receive encrypted messages through the blind mailbox (about every 15 minutes in the background).</li>
+  </ul>
+
+  <h2>Lock, account transfer and sharing</h2>
+  <ul>
+    <li><strong>Lock code and emergency code:</strong> the code itself is never stored, only a fingerprint of it tied to your phone’s secure hardware. Entering the emergency code erases all of the app’s data from the phone.</li>
+    <li><strong>Account transfer:</strong> moves directly between your two phones over Bluetooth, encrypted with a one-time key inside a QR code, with no server.</li>
+    <li><strong>Secrets Vault:</strong> when you choose “Save to Secrets Vault”, a temporary copy is handed only to the Secrets Vault app on your phone and erased after two minutes.</li>
   </ul>
 
   <h2>Google services</h2>
   <p>The app uses the Nearby Connections library from Google Play services on your phone to make the local connection between devices. Google Play services are covered by the <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>.</p>
 
   <h2>Children</h2>
-  <p>The app is not directed at children under 13, and we collect no data from any user.</p>
+  <p>The app is not directed at children under 13, and we collect no personal data from any user.</p>
 
   <h2>Changes to this policy</h2>
   <p>If we change this policy, we will post the new version on this page and update the date above.</p>
