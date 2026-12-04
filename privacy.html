@@ -4,7 +4,7 @@
 <style>body{font-family:system-ui,Tahoma,sans-serif;max-width:760px;margin:auto;padding:24px;line-height:1.6;color:#1c2233}h1{font-size:24px}h2{font-size:18px;margin-top:28px}li{margin:6px 0}.ar{direction:rtl;text-align:right;border-top:1px solid #ddd;margin-top:40px;padding-top:10px}</style></head>
 <body>
 <h1>MediaFinder – Privacy Policy</h1>
-<p>Last updated: December 3, 2026. Developer: JoTech Apps (<a href="mailto:jotechapp@gmail.com">jotechapp@gmail.com</a>).</p>
+<p>Last updated: December 5, 2026. Developer: JoTech Apps (<a href="mailto:jotechapp@gmail.com">jotechapp@gmail.com</a>).</p>
 
 <h2>What the app does</h2>
 <p>MediaFinder searches public photo and video sources (Openverse, Wikimedia Commons, NASA, Internet Archive, Pixabay, Pexels, Unsplash, Dailymotion, YouTube, Brave web search and public Telegram channels), lets you edit photos, and can send a video or photo to your TV through our YanalTV app.</p>
@@ -31,6 +31,7 @@
 <li><b>Automatic subtitles (video editor):</b> when you use it, only the sound of the selected clip is sent to our server, where an AI speech model (Cloudflare Workers AI) writes the words and their times. The sound is not stored; the written subtitles are kept for up to 7 days so the same clip is processed faster.</li>
 <li><b>Face blur, new background and other photo/video edits:</b> done on your phone (Google ML Kit through Google Play services); the photos and videos are not sent to us.</li>
 <li><b>AI photo sharpening (×2 / ×4):</b> runs on your phone. The first time, the app downloads the free AI tool (TensorFlow.js and an ESRGAN model) from the jsDelivr CDN; your photo is not uploaded.</li>
+<li><b>Video background change and animated stickers:</b> run on your phone. The first time, the app downloads free tools (Google MediaPipe from the jsDelivr CDN and Google's storage, and a WebP encoder from jsDelivr); your videos are not uploaded.</li>
 <li><b>Daily wallpaper:</b> if you turn it on, the app asks our server once a day for photos of the topic you chose (from Pixabay) and sets one as your wallpaper. Only the topic word is sent.</li>
 <li><b>Photo of the day</b> (in the app and the home-screen widget) is downloaded from Wikimedia Commons and from NASA (through our server). No personal data is sent.</li>
 <li><b>New content alerts:</b> if you add a Telegram channel or a search word, the app checks about every 6 hours the channel's public page on t.me and new Pixabay photos for the word (through our server). Only the channel name or word is sent.</li>
@@ -45,7 +46,8 @@
 <li><b>Internet</b>: to search and show results.</li>
 <li><b>Set wallpaper</b>: only when you choose “Set as wallpaper” or turn on the daily wallpaper.</li>
 <li><b>Notifications and foreground service</b>: to show progress while a video is being cut or joined after you leave the app.</li>
-<li><b>Microphone/speech</b>: handled by your phone's speech service, only when you tap the microphone.</li>
+<li><b>Microphone/speech</b>: handled by your phone's speech service, only when you tap the microphone. When you record a voice-over in the video editor, the recording is made and kept on your phone only and is never uploaded.</li>
+<li><b>Sticker packs</b>: stickers you make are kept inside the app on your phone. WhatsApp reads them only when you tap “Add to WhatsApp”.</li>
 </ul>
 
 <h2>Children</h2><p>The app is not directed to children under 13.</p>
@@ -54,11 +56,11 @@
 
 <div class="ar">
 <h1>سياسة الخصوصية – MediaFinder</h1>
-<p>آخر تحديث: 3 ديسمبر 2026. المطوّر: JoTech Apps ‏(jotechapp@gmail.com).</p>
+<p>آخر تحديث: 5 ديسمبر 2026. المطوّر: JoTech Apps ‏(jotechapp@gmail.com).</p>
 <p>لا توجد حسابات، ولا نجمع اسمك أو بريدك أو رقمك أو جهات اتصالك أو موقعك أو ملفاتك.</p>
 <p><b>على جهازك فقط:</b> الإعدادات ومفاتيح API التي تدخلها وقنوات Telegram والمفضلة وسجل البحث، وتُحذف عند إزالة التطبيق. الصور التي تعدّلها تُعالج على هاتفك، والصور والفيديوهات التي تختارها من معرض الهاتف لا تُرفع إلى أي مكان. الفيديوهات التي تجمعها تُعالج على هاتفك بالكامل ولا تُرفع، وتُحفظ في Movies/MediaFinder. الصور المعدّلة تُحفظ في Pictures/MediaFinder، والتنزيلات في Downloads/MediaFinder. أدوات إزالة الخلفية (Google ML Kit من خدمات Google Play على هاتفك) والملصقات وGIF واستخراج الصوت (يُحفظ في Music/MediaFinder) وضغط الفيديو وإضافة النص والسرعة كلها تعمل على هاتفك ولا يُرفع شيء. أداة الصور المكررة تقارن فقط الصور التي تختارها، على هاتفك، ولا تحذف أي صورة إلا بعد تأكيدك. بطاقات التهنئة والكولاج تُصنع على هاتفك، والمفضلة تُحفظ نسخة منها داخل التطبيق لتُفتح بدون إنترنت وتُحذف عند إزالتها من المفضلة، والنغمات التي تصنعها تُحفظ في Ringtones/MediaFinder.</p>
 <p><b>ما يخرج من جهازك:</b> كلمات البحث تُرسل إلى المصادر التي تفعّلها. لمصادر Pixabay وPexels وUnsplash يمر الطلب عبر خادمنا الصغير (Cloudflare Worker) الذي يضيف مفتاح الوصول ويحتفظ بالنتائج العامة حتى 24 ساعة لتسريع البحث، دون حفظ هوية من بحث. عند البحث بالعربي تُترجم كلمات البحث فقط إلى الإنجليزية عبر خادمنا (Cloudflare Workers AI) أو خدمة MyMemory، وتُحفظ الترجمة حتى 30 يوماً. في «البحث بصورة»: لإيجاد صور مشابهة تُرسل نسخة صغيرة من الصورة إلى خادمنا ليحوّلها الذكاء الاصطناعي إلى كلمات بحث، ولا تُحفظ الصورة بل الكلمات فقط حتى 30 يوماً؛ ولإيجاد صور مطابقة تُسلَّم الصورة إلى Google Lens (أو Yandex أو Bing أو TinEye لصور النتائج) فقط عندما تختار ذلك. في «نسخ النص من صورة» تُرسل الصورة (حتى 1600 بكسل) إلى خادمنا ليقرأ الذكاء الاصطناعي (Cloudflare Workers AI) الكلام فيها، ولا تُحفظ الصورة، ويُحفظ النص المقروء حتى 7 أيام. في «الترجمة التلقائية» في محرر الفيديو يُرسل صوت المقطع المختار فقط إلى خادمنا ليكتب الذكاء الاصطناعي (Cloudflare Workers AI) الكلام وتوقيته، ولا يُحفظ الصوت، وتُحفظ الترجمة المكتوبة حتى 7 أيام. تغويش الوجوه وتغيير الخلفية وباقي تعديلات الصور والفيديو تتم على هاتفك (Google ML Kit عبر خدمات Google Play) ولا تُرسل إلينا. توضيح الصور وتكبيرها بالذكاء الاصطناعي (×2 و×4) يتم على هاتفك؛ في أول مرة يحمّل التطبيق أداة الذكاء الاصطناعي المجانية (TensorFlow.js ونموذج ESRGAN) من شبكة jsDelivr، ولا تُرفع صورتك. في «الخلفية اليومية» إن فعّلتها يطلب التطبيق من خادمنا مرة يومياً صوراً للموضوع الذي اخترته (من Pixabay)، ولا يُرسل إلا كلمة الموضوع. «صورة اليوم» في التطبيق وفي الأداة على الشاشة الرئيسية تُحمّل من Wikimedia Commons ومن NASA (عبر خادمنا) دون إرسال أي بيانات شخصية. في «تنبيهات الجديد» يفحص التطبيق كل 6 ساعات تقريباً الصفحة العامة للقناة على t.me وصور Pixabay الجديدة للكلمة (عبر خادمنا)، ولا يُرسل إلا اسم القناة أو الكلمة. البحث بالصوت يتم عبر خدمة التعرّف على الكلام في هاتفك (غالباً Google) ولا نستلم صوتك. يرسل التطبيق أعداداً مجهولة للاستخدام (بحث، فتح نتيجة، تشغيل فيديو) بلا أي بيانات شخصية أو كلمات بحث. يحمّل التطبيق تحديثات صغيرة لشاشاته من خادم التحديث. يعرض التطبيق إعلانات Google AdMob التي قد تجمع معرّف الإعلانات وبيانات الجهاز، ويُطلب موافقتك حيث يلزم، ويمكنك تغييرها من الإعدادات › خيارات الإعلانات.</p>
-<p><b>الأذونات:</b> الإنترنت للبحث، وتعيين الخلفية فقط عند اختيارك ذلك أو تفعيل الخلفية اليومية، والإشعارات لإظهار تقدّم قص الفيديو وجمعه بعد خروجك من التطبيق، والميكروفون عبر خدمة الكلام في هاتفك فقط عند الضغط على زر الميكروفون.</p>
+<p><b>الأذونات:</b> الإنترنت للبحث، وتعيين الخلفية فقط عند اختيارك ذلك أو تفعيل الخلفية اليومية، والإشعارات لإظهار تقدّم قص الفيديو وجمعه بعد خروجك من التطبيق، والميكروفون عبر خدمة الكلام في هاتفك فقط عند الضغط على زر الميكروفون، أو عند تسجيل تعليق صوتي على فيديو، والتسجيل يبقى على هاتفك ولا يُرفع. الملصقات التي تصنعها تُحفظ داخل التطبيق على هاتفك، ولا يقرؤها واتساب إلا عند ضغطك «أضف لواتساب».</p>
 <p>التطبيق غير موجّه للأطفال دون 13 سنة. كل المحتوى ملك لأصحابه، والتنزيل والتعديل متاحان فقط حيث يسمح المصدر.</p>
 </div>
 </body></html>
