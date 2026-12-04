@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>همس · Hams</title>
+<title>همس · Whispers</title>
 <style>
   :root { --bg:#F3F5F2; --card:#FFFFFF; --ink:#142320; --muted:#55625F; --accent:#0B6E5B; --line:#DDE3E0; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0D1412; --card:#17201D; --ink:#E6EEEB; --muted:#93A39E; --accent:#13896F; --line:#2C3A36; } }
@@ -29,10 +29,12 @@
     <div class="logo">ه</div>
     <h1 id="title">دعوة على «همس»</h1>
     <p id="sub">محادثة مشفّرة من طرف لطرف، بلا رقم هاتف.</p>
-    <a class="btn primary" id="open" href="#">افتح في همس</a>
-    <a class="btn ghost" href="https://play.google.com/store/apps/details?id=com.aaa78jotech.hams">ثبّت همس من Google Play</a>
-    <p class="note">لأندرويد. بعد التثبيت ارجع لهذه الصفحة واضغط «افتح في همس».<br>نسخة الآيفون قادمة قريباً.</p>
-    <p class="note en">Android only. After installing, come back and tap “Open in Hams”. iPhone version coming soon.</p>
+    <a class="btn primary" id="open" href="#">افتح في تطبيق همس · Open in Whispers</a>
+    <a class="btn ghost" id="play" href="https://play.google.com/store/apps/details?id=com.aaa78jotech.hams">ثبّت همس من Google Play</a>
+    <a class="btn ghost" id="web" href="app/">آيفون / كمبيوتر: افتح همس للويب · iPhone / PC: open Whispers Web</a>
+    <p class="note" id="n-and">أندرويد: بعد التثبيت ارجع لهذه الصفحة واضغط «افتح في تطبيق همس».</p>
+    <p class="note" id="n-web">آيفون: يعمل همس للويب في Safari بدون تثبيت من المتجر. أضفه إلى الشاشة الرئيسية ليعمل كتطبيق.</p>
+    <p class="note en">Android: install, then come back and tap “Open in Whispers”. iPhone: Whispers Web runs in Safari — add it to your Home Screen.</p>
     <p class="note">🔒 هذه الصفحة لا تُرسل شيئاً لأي خادم: محتوى الدعوة يُقرأ داخل جهازك فقط.</p>
   </div>
 </main>
@@ -41,8 +43,20 @@
   (function () {
     var code = (location.hash || "").slice(1).replace(/[^A-Za-z0-9_-]/g, "");
     var open = document.getElementById("open");
+    var android = /android/i.test(navigator.userAgent);
+    var web = document.getElementById("web");
+    if (!android) {
+      // آيفون والكمبيوتر: همس للويب هو الزر الأساسي
+      open.style.display = "none";
+      document.getElementById("play").style.display = "none";
+      document.getElementById("n-and").style.display = "none";
+      web.className = "btn primary";
+    } else {
+      document.getElementById("n-web").style.display = "none";
+    }
     if (!code) { open.style.display = "none"; return; }
     open.href = "hams://add/" + code;
+    web.href = "app/#add=" + code;
     try {
       var b64 = code.replace(/-/g, "+").replace(/_/g, "/");
       while (b64.length % 4) b64 += "=";

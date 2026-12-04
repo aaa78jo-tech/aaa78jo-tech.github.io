@@ -1,0 +1,770 @@
+/* همس للويب — الواجهة + المحرك (الحفظ، الصندوق الأعمى، الرسائل) */
+(function () {
+  "use strict";
+  const H = window.HamsCore;
+  const { enc, dec, cat, b64, unb64, hex, sha256 } = H;
+  const RELAY = "https://hams-mail.aaa78jo.workers.dev";
+  const PLAY = "https://play.google.com/store/apps/details?id=com.aaa78jotech.hams";
+  const CHUNK = 32000, MAX_CHUNKS = 400, MAX_TEXT = 4000;
+  const TTLS = [0, 300, 3600, 86400, 604800];
+
+  // ---------- اللغة ----------
+  const T = {
+    ar: {
+      app: "همس", tagline: "محادثة مشفّرة من طرف لطرف، بلا رقم هاتف ولا حساب.",
+      yourName: "اسمك (يظهر لأصدقائك فقط)", start: "ابدأ",
+      installTitle: "ثبّته على الشاشة الرئيسية",
+      installIos: "في Safari: زر المشاركة ⬆︎ ثم «إضافة إلى الشاشة الرئيسية». هكذا يعمل كتطبيق وتبقى بياناتك محفوظة.",
+      myLink: "رابطي", addLink: "إضافة برابط", settings: "الإعدادات",
+      noChats: "لا محادثات بعد.\nأرسل «رابطي» لصديق، أو الصق رابط صديقك في «إضافة برابط».",
+      reqTitle: (n) => `${n} يريد التواصل معك`, reqSub: "وصل عبر رابطك الشخصي. اقبل فقط إذا كنت تعرفه.",
+      accept: "قبول", ignore: "تجاهل", cancel: "إلغاء", add: "إضافة", del: "حذف", close: "إغلاق",
+      pasteLink: "الصق رابط صديقك (يبدأ بـ aaa78jo-tech.github.io/hams)", badLink: "الرابط غير صالح",
+      addConfirm: (n) => `إضافة «${n}» إلى أصدقائك؟`, added: (n) => `تمت إضافة ${n}. أرسل له رسالة.`,
+      self: "هذا رابطك أنت 🙂", exists: "هذا الصديق موجود عندك",
+      shareText: (l) => `تواصل معي بأمان على «همس» (محادثة مشفّرة بلا رقم هاتف):\n${l}\n\nأندرويد: ${PLAY}\nآيفون: افتح الرابط في Safari`,
+      copied: "تم نسخ الرابط", linkWarn: "أي شخص يحصل على هذا الرابط يستطيع إرسال طلب صداقة لك (وأنت تقرر القبول). أرسله لمن تعرفه فقط.",
+      share: "مشاركة", copy: "نسخ",
+      typeMsg: "اكتب رسالة…", sending: "قيد الإرسال", sent: "أُرسلت", delivered: "وصلت",
+      photo: "صورة", voice: "رسالة صوتية", recording: "جارٍ التسجيل… اضغط للإيقاف والإرسال",
+      micDenied: "لا يمكن استخدام الميكروفون", tooBig: "الملف كبير جداً",
+      ttl: "الرسائل المختفية", ttlNames: { 0: "إيقاف", 300: "5 دقائق", 3600: "ساعة", 86400: "يوم", 604800: "أسبوع" },
+      ttlBanner: (x) => `تختفي الرسائل بعد ${x}`,
+      delContact: "حذف الصديق والمحادثة", delContactQ: "حذف هذا الصديق وكل الرسائل من هذا الجهاز؟",
+      offline: "لا اتصال بالإنترنت — ستُرسل الرسائل عند عودة الاتصال",
+      name: "الاسم", myId: "معرّفي", lang: "اللغة",
+      about: "النسخة للويب تعمل عبر الإنترنت فقط (صندوق البريد الأعمى). الرسائل مشفّرة على جهازك قبل خروجها، والخادم لا يرى إلا بيانات مشفّرة تُحذف بعد الاستلام أو 14 يوماً.",
+      notes: "ملاحظات مهمة:\n• افتح التطبيق لتستلم الرسائل (لا إشعارات في نسخة الويب).\n• حذف بيانات Safari يحذف حسابك ورسائلك نهائياً.\n• صديقك على أندرويد يجب أن يفعّل «التواصل عبر الإنترنت» في همس.",
+      wipe: "حذف حسابي من هذا الجهاز", wipeQ: "سيُحذف حسابك وكل الأصدقاء والرسائل نهائياً. متأكد؟",
+      privacy: "سياسة الخصوصية", unsupported: "متصفحك لا يدعم التشفير المطلوب. استخدم Safari أو Chrome حديثاً.",
+      newMsg: "رسالة جديدة", unverified: "أُضيف برابط", resetNote: "",
+    },
+    en: {
+      app: "Whispers", tagline: "End-to-end encrypted chat. No phone number, no account.",
+      yourName: "Your name (only your friends see it)", start: "Start",
+      installTitle: "Add it to your Home Screen",
+      installIos: "In Safari: tap Share ⬆︎ then “Add to Home Screen”. It then works like an app and keeps your data.",
+      myLink: "My link", addLink: "Add by link", settings: "Settings",
+      noChats: "No chats yet.\nSend “My link” to a friend, or paste your friend’s link in “Add by link”.",
+      reqTitle: (n) => `${n} wants to connect`, reqSub: "Came through your personal link. Accept only if you know them.",
+      accept: "Accept", ignore: "Ignore", cancel: "Cancel", add: "Add", del: "Delete", close: "Close",
+      pasteLink: "Paste your friend’s link (aaa78jo-tech.github.io/hams…)", badLink: "Invalid link",
+      addConfirm: (n) => `Add “${n}” to your friends?`, added: (n) => `${n} added. Say hi!`,
+      self: "That’s your own link 🙂", exists: "This friend is already added",
+      shareText: (l) => `Chat with me securely on Whispers (encrypted, no phone number):\n${l}\n\nAndroid: ${PLAY}\niPhone: open the link in Safari`,
+      copied: "Link copied", linkWarn: "Anyone with this link can send you a friend request (you decide whether to accept). Share it only with people you know.",
+      share: "Share", copy: "Copy",
+      typeMsg: "Message…", sending: "Sending", sent: "Sent", delivered: "Delivered",
+      photo: "Photo", voice: "Voice message", recording: "Recording… tap to stop and send",
+      micDenied: "Can’t use the microphone", tooBig: "File is too large",
+      ttl: "Disappearing messages", ttlNames: { 0: "Off", 300: "5 minutes", 3600: "1 hour", 86400: "1 day", 604800: "1 week" },
+      ttlBanner: (x) => `Messages disappear after ${x}`,
+      delContact: "Delete friend and chat", delContactQ: "Delete this friend and all messages from this device?",
+      offline: "Offline — messages will be sent when you’re back online",
+      name: "Name", myId: "My ID", lang: "Language",
+      about: "The web version works online only (blind mailbox). Messages are encrypted on your device before they leave; the server only sees encrypted data, deleted on delivery or after 14 days.",
+      notes: "Good to know:\n• Open the app to receive messages (no notifications on the web version).\n• Clearing Safari data deletes your account and messages for good.\n• Your Android friend must turn on “Online messaging” in Whispers.",
+      wipe: "Delete my account from this device", wipeQ: "Your account, friends and messages will be deleted for good. Sure?",
+      privacy: "Privacy policy", unsupported: "Your browser lacks the required encryption. Use a recent Safari or Chrome.",
+      newMsg: "New message", unverified: "Added by link", resetNote: "",
+    },
+  };
+  let lang = (localStorage.getItem("lang") || (navigator.language || "en").slice(0, 2)) === "ar" ? "ar" : "en";
+  let t = T[lang];
+  function applyLang() {
+    t = T[lang];
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.title = t.app;
+  }
+
+  // ---------- التخزين (IndexedDB) ----------
+  let dbp = null;
+  function db() {
+    if (!dbp) dbp = new Promise((res, rej) => {
+      const r = indexedDB.open("hams-web", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("kv");
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return dbp;
+  }
+  async function idb(mode, fn) {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const tx = d.transaction("kv", mode);
+      const req = fn(tx.objectStore("kv"));
+      tx.oncomplete = () => res(req && req.result);
+      tx.onerror = () => rej(tx.error);
+    });
+  }
+  const get = (k) => idb("readonly", (s) => s.get(k));
+  const put = (k, v) => idb("readwrite", (s) => s.put(v, k));
+  const delKey = (k) => idb("readwrite", (s) => s.delete(k));
+  const clearAll = () => idb("readwrite", (s) => s.clear());
+
+  // ---------- الحالة ----------
+  let me = null;            // {name, priv, pub, introSecret}
+  let contacts = {};        // id -> {id, name, pub(b64), intro, ttl, read}
+  let msgs = [];            // {id, peer, out, body, ts, st, kind, dur, exp}
+  let ratchets = {};        // id -> state
+  let meta = {};            // id -> {e, t, q}
+  let requests = [];        // {id, name, pub, ts}
+  const statics = {};       // id -> Uint8Array
+  const incoming = {};      // "peer:id" -> {kind, ts, dur, ttl, parts, got}
+  const inFlight = new Set();
+  const lastResetAsk = {};
+  let online = navigator.onLine;
+
+  const saveContacts = () => put("contacts", contacts);
+  const saveMsgs = () => put("msgs", msgs);
+  const saveRatchets = () => put("ratchets", { s: ratchets, m: meta });
+  const saveRequests = () => put("requests", requests);
+
+  // طابور واحد لكل عمليات التشفير حتى لا تتداخل حالات الـRatchet
+  let queue = Promise.resolve();
+  const run = (f) => (queue = queue.then(f).catch((e) => console.error(e)));
+
+  // ---------- الصندوق الأعمى ----------
+  async function post(path, body) {
+    try {
+      const r = await fetch(RELAY + path, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+        cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
+      });
+      online = true;
+      return r.ok ? await r.json() : null;
+    } catch (e) { online = false; return null; }
+  }
+  async function relaySend(items) {
+    let batch = [], size = 0;
+    const flush = async () => {
+      if (!batch.length) return true;
+      const r = await post("/v1/send", { items: batch });
+      batch = []; size = 0;
+      return !!(r && r.ok);
+    };
+    for (const it of items) {
+      if (batch.length >= 24 || size + it.data.length > 1500000) if (!(await flush())) return false;
+      batch.push(it); size += it.data.length;
+    }
+    return flush();
+  }
+  async function relayFetch(secrets) {
+    const out = []; let after = 0;
+    for (let i = 0; i < 20; i++) {
+      const r = await post("/v1/fetch", { secrets, after });
+      if (!r) return null;
+      for (const o of r.items || []) { out.push(o); after = Math.max(after, o.id); }
+      if (!r.more) break;
+    }
+    return out;
+  }
+
+  // ---------- المفاتيح والصناديق ----------
+  const peerPub = (id) => unb64(contacts[id].pub);
+  async function staticKey(id) {
+    if (!statics[id]) statics[id] = await H.staticKey(me.priv, me.pub, peerPub(id));
+    return statics[id];
+  }
+  async function boxSecret(id, outgoing) {
+    const p = peerPub(id);
+    const [from, to] = outgoing ? [me.pub, p] : [p, me.pub];
+    return H.hmac(await staticKey(id), cat(enc.encode("hams-box-v1"), from, to));
+  }
+  const boxId = async (secret) => hex(await sha256(secret));
+  const myIntroBox = () => boxId(me.introSecret);
+  const iAmA = (id) => H.cmp(me.pub, peerPub(id)) < 0;
+  const m = (id) => meta[id] || (meta[id] = {});
+  const ad = (s, r) => sha256(enc.encode("hams-r1-ad"), s, r);
+  const epochTag = async (id) => hex(await sha256(enc.encode("hams-epoch" + (m(id).e || "")))).slice(0, 8);
+
+  async function ratchetFor(id) {
+    if (!ratchets[id]) ratchets[id] = await H.rInit(me.priv, me.pub, peerPub(id), m(id).e || "");
+    return ratchets[id];
+  }
+
+  async function sealFrame(id, inner) {
+    const st = await ratchetFor(id);
+    const r = await H.rEncrypt(st, enc.encode(JSON.stringify(inner)), await ad(me.pub, peerPub(id)));
+    return JSON.stringify({
+      t: "msg", e: await epochTag(id), h: { d: b64(r.h.dh), p: r.h.pn, n: r.h.n }, iv: b64(r.iv), ct: b64(r.ct),
+    });
+  }
+
+  async function openFrame(id, j) {
+    let iv, ct;
+    try { iv = unb64(j.iv); ct = unb64(j.ct); } catch (e) { return null; }
+    if (!j.h) { // نسخ أندرويد القديمة: مفتاح ثابت
+      try { return await H.openStatic(await staticKey(id), j.iv, j.ct); } catch (e) { return null; }
+    }
+    let h;
+    try { h = { dh: unb64(j.h.d), pn: j.h.p | 0, n: j.h.n | 0 }; } catch (e) { return null; }
+    if (j.e !== (await epochTag(id))) { await onDecryptFail(id); return null; }
+    const st = await ratchetFor(id);
+    const r = await H.rDecrypt(st, h, iv, ct, await ad(peerPub(id), me.pub));
+    if (!r) { if (!(await H.isStale(st, h))) await onDecryptFail(id); return null; }
+    ratchets[id] = r[1];
+    try { return JSON.parse(dec.decode(r[0])); } catch (e) { return null; }
+  }
+
+  // ---------- إعادة ضبط الجلسة (مثل أندرويد تماماً) ----------
+  async function onDecryptFail(id) {
+    const now = Date.now();
+    if (now - (lastResetAsk[id] || 0) < 60000) return;
+    lastResetAsk[id] = now;
+    if (iAmA(id)) await resetSession(id);
+    else await sendControl(id, { k: "rstq", ts: now });
+  }
+  async function resetSession(id) {
+    const ts = Date.now(), e = b64(H.rand(16));
+    await sendControl(id, { k: "rst", e, ts });
+    await applyReset(id, e, ts);
+  }
+  async function applyReset(id, e, ts) {
+    Object.assign(m(id), { e, t: ts });
+    lastResetAsk[id] = Date.now();
+    delete ratchets[id];
+    await saveRatchets();
+    msgs.filter((x) => x.peer === id && x.out && x.st === "S").forEach((x) => (x.st = "P"));
+    await saveMsgs();
+    flushSoon();
+  }
+  async function sendControl(id, inner) {
+    const s = await H.sealStatic(await staticKey(id), inner);
+    await relaySend([{ box: await boxId(await boxSecret(id, true)), data: JSON.stringify({ t: "ctl", ...s }) }]);
+  }
+  async function handleControl(id, j) {
+    let inner;
+    try { inner = await H.openStatic(await staticKey(id), j.iv, j.ct); } catch (e) { return; }
+    const ts = +inner.ts || 0, mm = m(id);
+    if (inner.k === "rst" && !iAmA(id) && ts > (mm.t || 0)) await applyReset(id, String(inner.e || ""), ts);
+    else if (inner.k === "rstq" && iAmA(id) && ts > (mm.q || 0)) { mm.q = ts; await saveRatchets(); await resetSession(id); }
+  }
+
+  // ---------- الاستلام ----------
+  const expiryFor = (ttl) => (ttl > 0 ? Date.now() + ttl * 1000 : 0);
+  function adoptTtl(id, s) {
+    if (s < 0 || !contacts[id] || contacts[id].ttl === s) return;
+    contacts[id].ttl = s; saveContacts();
+  }
+  async function sendInner(id, inner) {
+    const f = await sealFrame(id, inner);
+    await saveRatchets();
+    return relaySend([{ box: await boxId(await boxSecret(id, true)), data: f }]);
+  }
+
+  async function handleFrame(id, j) {
+    if (j.t === "ctl") return handleControl(id, j);
+    if (j.t !== "msg") return;
+    const inner = await openFrame(id, j);
+    await saveRatchets();
+    if (!inner) return;
+    const ttl = inner.ttl === undefined ? -1 : +inner.ttl;
+    switch (inner.k) {
+      case "text": {
+        adoptTtl(id, ttl);
+        if (!msgs.some((x) => x.id === inner.id)) {
+          msgs.push({ id: String(inner.id), peer: id, out: false, body: String(inner.body || "").slice(0, MAX_TEXT),
+            ts: +inner.ts || Date.now(), st: "R", kind: "TEXT", dur: 0, exp: expiryFor(Math.max(0, ttl)) });
+          await saveMsgs(); notify(id);
+        }
+        await sendInner(id, { k: "ack", id: inner.id });
+        break;
+      }
+      case "media": {
+        const n = +inner.n;
+        if (!["IMAGE", "VOICE"].includes(inner.kind) || !(n >= 1 && n <= MAX_CHUNKS)) return;
+        if (msgs.some((x) => x.id === inner.id)) { await sendInner(id, { k: "ack", id: inner.id }); return; }
+        incoming[id + ":" + inner.id] = { kind: inner.kind, ts: +inner.ts, dur: +inner.dur || 0, ttl, parts: new Array(n), got: 0 };
+        break;
+      }
+      case "chunk": {
+        const key = id + ":" + inner.id, inc = incoming[key];
+        if (!inc) return;
+        const i = +inner.i;
+        if (!(i >= 0 && i < inc.parts.length) || inc.parts[i]) return;
+        inc.parts[i] = unb64(inner.d); inc.got++;
+        if (inc.got === inc.parts.length) {
+          delete incoming[key];
+          await put("m:" + inner.id, cat(...inc.parts));
+          adoptTtl(id, inc.ttl);
+          msgs.push({ id: String(inner.id), peer: id, out: false, body: "", ts: inc.ts || Date.now(), st: "R",
+            kind: inc.kind, dur: inc.dur, exp: expiryFor(Math.max(0, inc.ttl)) });
+          await saveMsgs(); notify(id);
+          await sendInner(id, { k: "ack", id: inner.id });
+        }
+        break;
+      }
+      case "ttl": adoptTtl(id, +inner.s); break;
+      case "ack": {
+        const x = msgs.find((y) => y.id === inner.id);
+        if (x && x.st !== "D") { x.st = "D"; await saveMsgs(); }
+        break;
+      }
+    }
+  }
+
+  async function handleIntro(j) {
+    let pub;
+    try { pub = unb64(j.pub); await H.importPub(pub); } catch (e) { return; }
+    const id = await H.fingerprint(pub);
+    if (id === me.id || contacts[id] || requests.length >= 50) return;
+    let inner;
+    try {
+      const key = await H.staticKey(me.priv, me.pub, pub);
+      inner = await H.openStatic(key, j.iv, j.ct);
+    } catch (e) { return; }
+    const name = String(inner.n || "").replace(/\|/g, "").trim().slice(0, 30) || "?";
+    requests = requests.filter((r) => r.id !== id);
+    requests.push({ id, name, pub: b64(pub), ts: Date.now() });
+    await saveRequests();
+    notify(null);
+  }
+
+  // ---------- الإرسال ----------
+  async function transmit(x) {
+    if (x.st !== "P" || inFlight.has(x.id) || !contacts[x.peer]) return;
+    const id = x.peer, ttl = contacts[id].ttl || 0;
+    let inners;
+    if (x.kind === "TEXT") inners = [{ k: "text", id: x.id, body: x.body, ts: x.ts, ttl }];
+    else {
+      const bytes = await get("m:" + x.id);
+      if (!bytes) return;
+      const n = Math.ceil(bytes.length / CHUNK);
+      inners = [{ k: "media", id: x.id, kind: x.kind, ts: x.ts, n, dur: x.dur || 0, ttl }];
+      for (let i = 0; i < n; i++) inners.push({ k: "chunk", id: x.id, i, d: b64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) });
+    }
+    inFlight.add(x.id);
+    const frames = [];
+    for (const inner of inners) frames.push(await sealFrame(id, inner));
+    await saveRatchets();
+    const box = await boxId(await boxSecret(id, true));
+    const ok = await relaySend(frames.map((f) => ({ box, data: f })));
+    inFlight.delete(x.id);
+    if (ok && x.st === "P") { x.st = "S"; await saveMsgs(); }
+  }
+
+  async function sendIntro(id) {
+    const c = contacts[id];
+    if (!c || !c.intro || inFlight.has("intro:" + id)) return;
+    inFlight.add("intro:" + id);
+    const s = await H.sealStatic(await staticKey(id), { n: me.name });
+    const ok = await relaySend([{ box: c.intro, data: JSON.stringify({ t: "intro", pub: b64(me.pub), ...s }) }]);
+    inFlight.delete("intro:" + id);
+    if (ok && contacts[id]) { contacts[id].intro = null; await saveContacts(); }
+  }
+
+  async function flushOnline() {
+    for (const id of Object.keys(contacts)) if (contacts[id].intro) await sendIntro(id);
+    for (const x of msgs.filter((y) => y.out && y.st === "P")) await transmit(x);
+  }
+  let flushTimer = 0;
+  function flushSoon() { clearTimeout(flushTimer); flushTimer = setTimeout(() => run(async () => { await flushOnline(); refresh(); }), 50); }
+
+  // ---------- الفحص الدوري ----------
+  let polling = false, pollTimer = 0;
+  async function pollOnce() {
+    if (!me || polling) return;
+    polling = true;
+    try {
+      const plan = [];
+      for (const id of Object.keys(contacts)) plan.push([hex(await boxSecret(id, false)), id]);
+      plan.push([hex(me.introSecret), null]);
+      const got = await relayFetch(plan.map((p) => p[0]));
+      if (got) {
+        const acks = {};
+        for (const g of got.sort((a, b) => a.id - b.id)) {
+          const p = plan[g.i];
+          if (!p) continue;
+          (acks[p[0]] = acks[p[0]] || []).push(g.id);
+          let j; try { j = JSON.parse(g.data); } catch (e) { continue; }
+          if (p[1] === null) { if (j.t === "intro") await handleIntro(j); }
+          else if (contacts[p[1]]) await handleFrame(p[1], j);
+        }
+        const items = Object.entries(acks).map(([secret, ids]) => ({ secret, ids }));
+        if (items.length) post("/v1/ack", { items });
+        await flushOnline();
+      }
+    } finally { polling = false; }
+  }
+  function schedulePoll(delay) {
+    clearTimeout(pollTimer);
+    if (document.visibilityState !== "visible") return;
+    pollTimer = setTimeout(() => run(async () => { await pollOnce(); sweep(); refresh(); schedulePoll(6000); }), delay);
+  }
+
+  // ---------- عمليات المستخدم ----------
+  async function createAccount(name) {
+    const kp = await H.genKP();
+    me = { name: name.trim().slice(0, 30), priv: kp.priv, pub: kp.pub, introSecret: H.rand(32) };
+    await put("me", me);
+    me.id = await H.fingerprint(me.pub);
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+  }
+
+  async function myLink() {
+    return H.LINK_BASE + H.encodeCard(me.name, me.pub, await myIntroBox());
+  }
+
+  async function addCard(card) {
+    const id = await H.fingerprint(card.pub);
+    if (id === me.id) return toast(t.self);
+    if (contacts[id]) { openChat(id); return toast(t.exists); }
+    contacts[id] = { id, name: card.name, pub: b64(card.pub), intro: card.intro, ttl: 0, read: Date.now(), byLink: true };
+    requests = requests.filter((r) => r.id !== id);
+    await saveContacts(); await saveRequests();
+    toast(t.added(card.name));
+    openChat(id);
+    flushSoon(); schedulePoll(300);
+  }
+
+  async function acceptRequest(r) {
+    contacts[r.id] = { id: r.id, name: r.name, pub: r.pub, intro: null, ttl: 0, read: Date.now(), byLink: true };
+    requests = requests.filter((x) => x.id !== r.id);
+    await saveContacts(); await saveRequests();
+    openChat(r.id); schedulePoll(200);
+  }
+
+  async function sendText(id, text) {
+    const body = text.trim().slice(0, MAX_TEXT);
+    if (!body) return;
+    const ttl = contacts[id].ttl || 0;
+    msgs.push({ id: crypto.randomUUID(), peer: id, out: true, body, ts: Date.now(), st: "P", kind: "TEXT", dur: 0, exp: expiryFor(ttl) });
+    await saveMsgs(); flushSoon();
+  }
+
+  async function sendMedia(id, kind, bytes, dur) {
+    if (!bytes.length || bytes.length > CHUNK * MAX_CHUNKS) return toast(t.tooBig);
+    const ttl = contacts[id].ttl || 0;
+    const x = { id: crypto.randomUUID(), peer: id, out: true, body: "", ts: Date.now(), st: "P", kind, dur: dur || 0, exp: expiryFor(ttl) };
+    await put("m:" + x.id, bytes);
+    msgs.push(x); await saveMsgs(); flushSoon();
+  }
+
+  async function setTtl(id, s) {
+    contacts[id].ttl = s; await saveContacts();
+    await sendInner(id, { k: "ttl", s });
+  }
+
+  async function deleteContact(id) {
+    for (const x of msgs.filter((y) => y.peer === id)) if (x.kind !== "TEXT") await delKey("m:" + x.id);
+    msgs = msgs.filter((y) => y.peer !== id);
+    delete contacts[id]; delete ratchets[id]; delete meta[id]; delete statics[id];
+    await saveMsgs(); await saveContacts(); await saveRatchets();
+  }
+
+  function sweep() {
+    const now = Date.now();
+    const gone = msgs.filter((x) => x.exp && x.exp <= now);
+    if (!gone.length) return;
+    gone.forEach((x) => { if (x.kind !== "TEXT") delKey("m:" + x.id); });
+    msgs = msgs.filter((x) => !(x.exp && x.exp <= now));
+    saveMsgs();
+  }
+
+  // ---------- الصور والصوت ----------
+  async function compressImage(file) {
+    let src;
+    try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+    catch (e) { src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); }); }
+    const w = src.width, h = src.height, k = Math.min(1, 1600 / Math.max(w, h));
+    const c = document.createElement("canvas");
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.8)); // إعادة الرسم تحذف EXIF (الموقع)
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+
+  let rec = null;
+  async function toggleRecord(id) {
+    if (rec) { rec.r.stop(); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return toast(t.micDenied); }
+    const type = ["audio/mp4", "audio/aac", "audio/webm"].find((x) => window.MediaRecorder && MediaRecorder.isTypeSupported(x));
+    const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const parts = [], start = Date.now();
+    r.ondataavailable = (e) => e.data.size && parts.push(e.data);
+    r.onstop = async () => {
+      stream.getTracks().forEach((x) => x.stop());
+      clearTimeout(rec && rec.timer); rec = null; render();
+      const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+      if (Date.now() - start > 700) run(() => sendMedia(id, "VOICE", bytes, Date.now() - start));
+    };
+    r.start();
+    rec = { r, timer: setTimeout(() => r.state === "recording" && r.stop(), 5 * 60 * 1000) };
+    render();
+  }
+
+  const blobUrls = {};
+  async function mediaUrl(x) {
+    if (blobUrls[x.id]) return blobUrls[x.id];
+    const b = await get("m:" + x.id);
+    if (!b) return null;
+    const type = x.kind === "IMAGE" ? "image/jpeg" : (b[4] === 0x66 && b[5] === 0x74 ? "audio/mp4" : "audio/webm");
+    return (blobUrls[x.id] = URL.createObjectURL(new Blob([b], { type })));
+  }
+
+  // ---------- الواجهة ----------
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, attrs, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === "class") e.className = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(kid));
+    return e;
+  };
+  let view = { name: "home" };
+  let draft = {};
+  function toast(msg) {
+    const d = el("div", { class: "toast" }, msg);
+    document.body.append(d);
+    setTimeout(() => d.remove(), 2600);
+  }
+  function dialog(title, body, buttons) {
+    const bg = el("div", { class: "dlg-bg" });
+    const close = () => bg.remove();
+    bg.append(el("div", { class: "dlg", role: "dialog" },
+      title && el("h3", {}, title), body,
+      el("div", { class: "dlg-btns" }, buttons.map(([label, fn, cls]) => el("button", { class: cls || "text", onclick: () => { close(); fn && fn(); } }, label)))));
+    bg.addEventListener("click", (e) => { if (e.target === bg) close(); });
+    document.body.append(bg);
+    return bg;
+  }
+  const fmtTime = (ts) => new Date(ts).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+  const unread = (id) => msgs.filter((x) => x.peer === id && !x.out && x.ts > (contacts[id].read || 0)).length;
+  const initial = (n) => (n || "?").trim().charAt(0).toUpperCase();
+
+  function notify() {
+    const n = Object.keys(contacts).reduce((s, id) => s + (view.name === "chat" && view.id === id ? 0 : unread(id)), 0) + requests.length;
+    document.title = (n ? `(${n}) ` : "") + t.app;
+    try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {}
+  }
+
+  // تحديث خفيف: لا نعيد بناء الشاشة (حتى لا تُغلق لوحة المفاتيح) إلا إذا تغيّر شيء
+  let lastSig = "";
+  const sig = () => [view.name, view.id, online, msgs.length, msgs.map((x) => x.st).join(""), requests.length,
+    Object.values(contacts).map((c) => c.id + c.ttl + c.name).join()].join("|");
+  function refresh(bottom) {
+    const s = sig();
+    if (s === lastSig) return;
+    if (view.name === "chat" && contacts[view.id] && $(".chat") && $(".chat").dataset.id === view.id) {
+      const box = $(".msgs");
+      const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+      box.replaceChildren(...chatList(view.id).map(bubble));
+      const c = contacts[view.id], ban = $(".chat .banner.soft");
+      if (ban) ban.textContent = c.ttl ? t.ttlBanner(t.ttlNames[c.ttl] || c.ttl + "s") : "";
+      if (ban) ban.hidden = !c.ttl;
+      if (atBottom || bottom) box.scrollTop = box.scrollHeight;
+      c.read = Date.now();
+      lastSig = s; notify();
+      return;
+    }
+    render();
+  }
+
+  function openChat(id) { view = { name: "chat", id }; render(true); }
+
+  function isIos() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); }
+  const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+
+  function render(scrollEnd) {
+    const app = $("#app");
+    const keepScroll = view.name === "chat" && !scrollEnd && $(".msgs") ? $(".msgs").scrollTop : null;
+    const atBottom = $(".msgs") ? $(".msgs").scrollHeight - $(".msgs").scrollTop - $(".msgs").clientHeight < 60 : true;
+    const active = document.activeElement && document.activeElement.id;
+    app.replaceChildren(!me ? onboarding() : view.name === "chat" && contacts[view.id] ? chat(view.id) : view.name === "settings" ? settings() : home());
+    if (view.name === "chat") {
+      const box = $(".msgs");
+      if (box) box.scrollTop = scrollEnd || atBottom ? box.scrollHeight : keepScroll;
+      contacts[view.id] && (contacts[view.id].read = Date.now());
+      if (active === "composer") { const c = $("#composer"); c && (c.focus(), c.setSelectionRange(c.value.length, c.value.length)); }
+    }
+    lastSig = sig();
+    notify();
+  }
+
+  function onboarding() {
+    const input = el("input", { id: "name", maxlength: 30, placeholder: t.yourName, autocomplete: "off" });
+    const go = async () => { if (!input.value.trim()) return input.focus(); await createAccount(input.value); render(); processPending(); schedulePoll(100); };
+    input.addEventListener("keydown", (e) => e.key === "Enter" && go());
+    return el("div", { class: "onb" },
+      el("img", { src: "icon-192.png", class: "logo", alt: "" }),
+      el("h1", {}, t.app), el("p", { class: "muted" }, t.tagline),
+      input, el("button", { class: "primary", onclick: go }, t.start),
+      isIos() && !standalone() ? el("div", { class: "hint" }, el("b", {}, t.installTitle), el("p", {}, t.installIos)) : null,
+      el("button", { class: "text small", onclick: () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("lang", lang); applyLang(); render(); } }, lang === "ar" ? "English" : "العربية"));
+  }
+
+  function home() {
+    const ids = Object.keys(contacts).sort((a, b) => lastTs(b) - lastTs(a));
+    return el("div", { class: "screen" },
+      el("header", {}, el("h2", {}, t.app),
+        el("button", { class: "icon", "aria-label": t.settings, onclick: () => { view = { name: "settings" }; render(); } }, "⚙︎")),
+      !online ? el("div", { class: "banner" }, t.offline) : null,
+      isIos() && !standalone() ? el("div", { class: "hint" }, el("b", {}, t.installTitle), el("p", {}, t.installIos)) : null,
+      el("div", { class: "actions" },
+        el("button", { class: "primary", onclick: showMyLink }, t.myLink),
+        el("button", { class: "ghost", onclick: showAddLink }, t.addLink)),
+      requests.map((r) => el("div", { class: "card req" },
+        el("b", {}, t.reqTitle(r.name)), el("p", { class: "muted" }, t.reqSub),
+        el("div", { class: "row" },
+          el("button", { class: "primary", onclick: () => run(() => acceptRequest(r)) }, t.accept),
+          el("button", { class: "ghost", onclick: async () => { requests = requests.filter((x) => x.id !== r.id); await saveRequests(); render(); } }, t.ignore)))),
+      ids.length ? el("ul", { class: "list" }, ids.map((id) => {
+        const c = contacts[id], last = chatList(id).pop(), u = unread(id);
+        return el("li", { onclick: () => openChat(id) },
+          el("span", { class: "avatar" }, initial(c.name)),
+          el("div", { class: "grow" }, el("b", {}, c.name),
+            el("div", { class: "muted ellip" }, last ? (last.kind === "IMAGE" ? "📷 " + t.photo : last.kind === "VOICE" ? "🎤 " + t.voice : last.body) : "")),
+          u ? el("span", { class: "badge" }, String(u)) : last ? el("span", { class: "muted small" }, fmtTime(last.ts)) : null);
+      })) : el("p", { class: "empty muted" }, t.noChats));
+  }
+  const chatList = (id) => msgs.filter((x) => x.peer === id).sort((a, b) => a.ts - b.ts);
+  const lastTs = (id) => { const l = msgs.filter((x) => x.peer === id).pop(); return l ? l.ts : 0; };
+
+  async function showMyLink() {
+    const link = await myLink();
+    const doShare = async () => {
+      const text = t.shareText(link);
+      if (navigator.share) { try { await navigator.share({ text }); } catch (e) {} }
+      else { await navigator.clipboard.writeText(text); toast(t.copied); }
+    };
+    dialog(t.myLink, el("p", {}, t.linkWarn), [
+      [t.cancel],
+      [t.copy, async () => { await navigator.clipboard.writeText(link); toast(t.copied); }],
+      [t.share, doShare, "primary"],
+    ]);
+  }
+
+  function showAddLink() {
+    const ta = el("textarea", { rows: 3, placeholder: t.pasteLink });
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then((x) => { if (/hams/.test(x)) ta.value = x.trim(); }).catch(() => {});
+    dialog(t.addLink, ta, [[t.cancel], [t.add, () => {
+      const card = H.decodeAny(ta.value);
+      if (!card) return toast(t.badLink);
+      run(() => addCard(card));
+    }, "primary"]]);
+    setTimeout(() => ta.focus(), 50);
+  }
+
+  function chat(id) {
+    const c = contacts[id];
+    const list = chatList(id);
+    const ta = el("textarea", { id: "composer", rows: 1, placeholder: t.typeMsg, maxlength: MAX_TEXT });
+    ta.value = draft[id] || "";
+    const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 140) + "px"; };
+    ta.addEventListener("input", () => { draft[id] = ta.value; grow(); });
+    setTimeout(grow, 0);
+    const send = () => { const v = ta.value; if (!v.trim()) return; draft[id] = ""; ta.value = ""; grow(); run(async () => { await sendText(id, v); refresh(true); }); ta.focus(); };
+    ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !isIos() && !/android/i.test(navigator.userAgent)) { e.preventDefault(); send(); } });
+    const file = el("input", { type: "file", accept: "image/*", hidden: true });
+    file.addEventListener("change", async () => { const f = file.files[0]; if (!f) return; const b = await compressImage(f); run(async () => { await sendMedia(id, "IMAGE", b); refresh(true); }); });
+
+    return el("div", { class: "screen chat", "data-id": id },
+      el("header", {},
+        el("button", { class: "icon", "aria-label": "back", onclick: () => { view = { name: "home" }; render(); } }, lang === "ar" ? "→" : "←"),
+        el("span", { class: "avatar sm" }, initial(c.name)),
+        el("div", { class: "grow" }, el("b", {}, c.name), c.byLink ? el("div", { class: "muted small" }, t.unverified) : null),
+        el("button", { class: "icon" + (c.ttl ? " on" : ""), "aria-label": t.ttl, onclick: () => ttlDialog(id) }, "⏱"),
+        el("button", { class: "icon", "aria-label": t.delContact, onclick: () => dialog(null, el("p", {}, t.delContactQ), [[t.cancel], [t.del, () => run(async () => { await deleteContact(id); view = { name: "home" }; render(); }), "danger"]]) }, "🗑")),
+      el("div", { class: "banner soft", hidden: !c.ttl }, c.ttl ? t.ttlBanner(t.ttlNames[c.ttl] || c.ttl + "s") : ""),
+      el("div", { class: "msgs" }, list.map(bubble)),
+      el("div", { class: "composer" },
+        file,
+        el("button", { class: "icon", "aria-label": t.photo, onclick: () => file.click() }, "📷"),
+        rec ? el("button", { class: "rec grow", onclick: () => toggleRecord(id) }, "● " + t.recording) : ta,
+        !rec && window.MediaRecorder ? el("button", { class: "icon", "aria-label": t.voice, onclick: () => toggleRecord(id) }, "🎤") : null,
+        rec ? null : el("button", { class: "send", "aria-label": "send", onclick: send }, lang === "ar" ? "◀" : "▶")));
+  }
+
+  function bubble(x) {
+    const status = x.out ? (x.st === "D" ? "✓✓" : x.st === "S" ? "✓" : "🕓") : "";
+    let content;
+    if (x.kind === "TEXT") content = el("div", { class: "txt", dir: "auto" }, x.body);
+    else {
+      const holder = el("div", { class: "media" });
+      mediaUrl(x).then((u) => {
+        if (!u) return;
+        if (x.kind === "IMAGE") holder.append(el("img", { src: u, alt: t.photo, onclick: () => dialog(null, el("img", { src: u, class: "full" }), [[t.close]]) }));
+        else holder.append(el("audio", { src: u, controls: true, preload: "metadata" }));
+      });
+      content = holder;
+    }
+    return el("div", { class: "b " + (x.out ? "out" : "in") }, content,
+      el("div", { class: "meta" }, (x.exp ? "⏱ " : "") + fmtTime(x.ts) + " " + status));
+  }
+
+  function ttlDialog(id) {
+    const c = contacts[id];
+    dialog(t.ttl, el("div", { class: "opts" }, TTLS.map((s) => el("button", {
+      class: "opt" + (c.ttl === s ? " sel" : ""),
+      onclick: (e) => { e.target.closest(".dlg-bg").remove(); run(async () => { await setTtl(id, s); render(); }); },
+    }, t.ttlNames[s]))), [[t.close]]);
+  }
+
+  function settings() {
+    return el("div", { class: "screen" },
+      el("header", {},
+        el("button", { class: "icon", onclick: () => { view = { name: "home" }; render(); } }, lang === "ar" ? "→" : "←"),
+        el("h2", { class: "grow" }, t.settings)),
+      el("div", { class: "card" },
+        el("div", { class: "kv" }, el("span", { class: "muted" }, t.name), el("b", {}, me.name)),
+        el("div", { class: "kv" }, el("span", { class: "muted" }, t.myId), el("code", {}, me.id)),
+        el("div", { class: "kv" }, el("span", { class: "muted" }, t.lang),
+          el("button", { class: "ghost small", onclick: () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("lang", lang); applyLang(); render(); } }, lang === "ar" ? "English" : "العربية"))),
+      el("div", { class: "card" }, el("p", {}, t.about), el("p", { class: "pre muted" }, t.notes),
+        el("a", { href: "../../hams-privacy.html", target: "_blank", rel: "noopener" }, t.privacy)),
+      el("button", { class: "danger block", onclick: () => dialog(null, el("p", {}, t.wipeQ), [[t.cancel], [t.del, async () => { await clearAll(); location.replace(location.pathname); }, "danger"]]) }, t.wipe));
+  }
+
+  // ---------- رابط إضافة مفتوح من صفحة الدعوة ----------
+  function handleHash() {
+    const h = location.hash.slice(1);
+    if (!h.startsWith("add=")) return;
+    history.replaceState(null, "", location.pathname);
+    const card = H.decodeAny(h);
+    if (!card) return toast(t.badLink);
+    if (!me) { sessionStorage.setItem("pendingAdd", h); return; }
+    dialog(null, el("p", {}, t.addConfirm(card.name)), [[t.cancel], [t.add, () => run(() => addCard(card)), "primary"]]);
+  }
+
+  function processPending() {
+    const pend = sessionStorage.getItem("pendingAdd");
+    if (!pend || !me) return;
+    sessionStorage.removeItem("pendingAdd");
+    const card = H.decodeAny(pend);
+    if (!card) return toast(t.badLink);
+    dialog(null, el("p", {}, t.addConfirm(card.name)), [[t.cancel], [t.add, () => run(() => addCard(card)), "primary"]]);
+  }
+
+  // ---------- التشغيل ----------
+  async function boot() {
+    applyLang();
+    if (!window.crypto || !crypto.subtle || !window.indexedDB) { $("#app").textContent = t.unsupported; return; }
+    if (location.hash.startsWith("#add=")) sessionStorage.setItem("pendingAdd", location.hash.slice(1));
+    const saved = await get("me");
+    if (saved) {
+      me = saved; me.id = await H.fingerprint(me.pub);
+      contacts = (await get("contacts")) || {};
+      msgs = (await get("msgs")) || [];
+      const r = (await get("ratchets")) || {};
+      ratchets = r.s || {}; meta = r.m || {};
+      requests = (await get("requests")) || [];
+      sweep();
+    }
+    render();
+    processPending();
+    window.addEventListener("hashchange", handleHash);
+    document.addEventListener("visibilitychange", () => schedulePoll(100));
+    window.addEventListener("online", () => { online = true; render(); schedulePoll(100); });
+    window.addEventListener("offline", () => { online = false; render(); });
+    setInterval(() => { sweep(); }, 30000);
+    if (me) { flushSoon(); schedulePoll(100); }
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+  boot();
+})();
