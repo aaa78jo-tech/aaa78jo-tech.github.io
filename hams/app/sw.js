@@ -1,5 +1,5 @@
 // يخزّن ملفات التطبيق فقط (لا رسائل) ليفتح بسرعة وبدون شبكة
-const V = "hams-web-0.7.0";
+const V = "hams-web-0.7.1";
 const FILES = ["./", "index.html", "core.js", "app.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

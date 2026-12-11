@@ -38,6 +38,15 @@
       wipe: "حذف حسابي من هذا الجهاز", wipeQ: "سيُحذف حسابك وكل الأصدقاء والرسائل نهائياً. متأكد؟",
       privacy: "سياسة الخصوصية", unsupported: "متصفحك لا يدعم التشفير المطلوب. استخدم Safari أو Chrome حديثاً.",
       newMsg: "رسالة جديدة", unverified: "أُضيف برابط", resetNote: "",
+      newGroup: "جروب جديد", newList: "قائمة بث جديدة", editGroup: "تعديل الجروب", editList: "تعديل القائمة",
+      groupName: "اسم الجروب", listName: "اسم القائمة", chooseFriends: (n) => `اختر الأصدقاء (${n})`,
+      pickNoFriends: "أضف أصدقاء أولاً، ثم أنشئ جروباً أو قائمة.", create: "إنشاء", save: "حفظ",
+      groupNote: "كل رسالة تُشفَّر لكل عضو على حدة. الأعضاء الذين لا تعرفهم يستطيعون المراسلة في الجروب.",
+      listNote: "يستلم كل صديق رسالتك بشكل خاص كمحادثة عادية، وردّه يصلك في محادثتك الخاصة معه.",
+      groupInfo: "معلومات الجروب", listInfo: "معلومات القائمة", members: (n) => `${n} أعضاء`, recipients: (n) => `${n} مستلمين`,
+      leftNote: "لم تعد عضواً في هذا الجروب", admin: "مشرف", you: "أنت", notFriend: "ليس من أصدقائك",
+      leave: "الخروج من الجروب", leaveQ: "الخروج من هذا الجروب؟ لن تصلك رسائله بعد الآن.",
+      delChat: "حذف المحادثة", delList: "حذف القائمة", delConvQ: "حذفها مع كل رسائلها من هذا الجهاز؟",
     },
     en: {
       app: "Whispers", tagline: "End-to-end encrypted chat. No phone number, no account.",
@@ -67,6 +76,15 @@
       wipe: "Delete my account from this device", wipeQ: "Your account, friends and messages will be deleted for good. Sure?",
       privacy: "Privacy policy", unsupported: "Your browser lacks the required encryption. Use a recent Safari or Chrome.",
       newMsg: "New message", unverified: "Added by link", resetNote: "",
+      newGroup: "New group", newList: "New broadcast list", editGroup: "Edit group", editList: "Edit list",
+      groupName: "Group name", listName: "List name", chooseFriends: (n) => `Choose friends (${n})`,
+      pickNoFriends: "Add friends first, then create a group or list.", create: "Create", save: "Save",
+      groupNote: "Each message is encrypted separately for every member. Members you don’t know can still message the group.",
+      listNote: "Each friend receives your message privately, as a normal chat. Their replies come to your private chat with them.",
+      groupInfo: "Group info", listInfo: "List info", members: (n) => `${n} members`, recipients: (n) => `${n} recipients`,
+      leftNote: "You’re no longer in this group", admin: "Admin", you: "You", notFriend: "Not in your friends",
+      leave: "Leave group", leaveQ: "Leave this group? You’ll stop receiving its messages.",
+      delChat: "Delete chat", delList: "Delete list", delConvQ: "Delete it and all its messages from this device?",
     },
   };
   let lang = (localStorage.getItem("lang") || (navigator.language || "en").slice(0, 2)) === "ar" ? "ar" : "en";
@@ -110,6 +128,9 @@
   let ratchets = {};        // id -> state
   let meta = {};            // id -> {e, t, q}
   let requests = [];        // {id, name, pub, ts}
+  let groups = {};          // "G:hex" -> {id, name, admin, members:[{id,name,pub}], v, left}
+  let lists = {};           // "L:hex" -> {id, name, members:[ids]}
+  let gout = [];            // [{m: msgId, to, s: sent, p: payload}]
   const statics = {};       // id -> Uint8Array
   const incoming = {};      // "peer:id" -> {kind, ts, dur, ttl, parts, got}
   const inFlight = new Set();
@@ -120,6 +141,8 @@
   const saveMsgs = () => put("msgs", msgs);
   const saveRatchets = () => put("ratchets", { s: ratchets, m: meta });
   const saveRequests = () => put("requests", requests);
+  const saveGroups = () => put("groups", { g: groups, l: lists });
+  const saveGout = () => put("gout", gout);
 
   // طابور واحد لكل عمليات التشفير حتى لا تتداخل حالات الـRatchet
   let queue = Promise.resolve();
@@ -162,7 +185,23 @@
   }
 
   // ---------- المفاتيح والصناديق ----------
-  const peerPub = (id) => unb64(contacts[id].pub);
+  function peerPub(id) {
+    if (contacts[id]) return unb64(contacts[id].pub);
+    for (const g of Object.values(groups)) { const mm = g.members.find((x) => x.id === id); if (mm) return unb64(mm.pub); }
+    throw new Error("unknown peer");
+  }
+  // من نفحص صناديقه: الأصدقاء + أعضاء الجروبات + من ننتظر منه تأكيداً
+  function knownPeers() {
+    const s = new Set(Object.keys(contacts));
+    for (const g of Object.values(groups)) if (!g.left) g.members.forEach((x) => x.id !== me.id && s.add(x.id));
+    gout.forEach((o) => s.add(o.to));
+    return [...s];
+  }
+  const isKnown = (id) => !!contacts[id] || gout.some((o) => o.to === id) ||
+    Object.values(groups).some((g) => !g.left && g.members.some((x) => x.id === id));
+  const convName = (id) => (contacts[id] || groups[id] || lists[id] || {}).name || "";
+  const memberName = (gid, mid) => (contacts[mid] && contacts[mid].name) ||
+    ((groups[gid] && groups[gid].members.find((x) => x.id === mid)) || {}).name || "?";
   async function staticKey(id) {
     if (!statics[id]) statics[id] = await H.staticKey(me.priv, me.pub, peerPub(id));
     return statics[id];
@@ -260,6 +299,8 @@
     const inner = await openFrame(id, j);
     await saveRatchets();
     if (!inner) return;
+    if (inner.g !== undefined) return handleGroupInner(id, inner);
+    if (!contacts[id]) return; // عضو جروب ليس صديقاً: لا رسائل خاصة
     const ttl = inner.ttl === undefined ? -1 : +inner.ttl;
     switch (inner.k) {
       case "text": {
@@ -324,7 +365,7 @@
 
   // ---------- الإرسال ----------
   async function transmit(x) {
-    if (x.st !== "P" || inFlight.has(x.id) || !contacts[x.peer]) return;
+    if (x.st !== "P" || inFlight.has(x.id) || !contacts[x.peer]) return; // الجروبات عبر flushGroupOut
     const id = x.peer, ttl = contacts[id].ttl || 0;
     let inners;
     if (x.kind === "TEXT") inners = [{ k: "text", id: x.id, body: x.body, ts: x.ts, ttl }];
@@ -358,9 +399,223 @@
   async function flushOnline() {
     for (const id of Object.keys(contacts)) if (contacts[id].intro) await sendIntro(id);
     for (const x of msgs.filter((y) => y.out && y.st === "P")) await transmit(x);
+    await flushGroupOut();
   }
   let flushTimer = 0;
   function flushSoon() { clearTimeout(flushTimer); flushTimer = setTimeout(() => run(async () => { await flushOnline(); refresh(); }), 50); }
+
+
+  // ---------- الجروبات وقوائم البث (مطابق لأندرويد 0.7) ----------
+  const newConvId = (p) => p + hex(H.rand(16));
+  const memberOfContact = (c) => ({ id: c.id, name: c.name, pub: c.pub });
+
+  async function createGroup(name, ids) {
+    const clean = name.trim().slice(0, 40);
+    const mem = [{ id: me.id, name: me.name, pub: b64(me.pub) }, ...ids.filter((i) => contacts[i]).map((i) => memberOfContact(contacts[i]))];
+    if (!clean || mem.length < 2) return;
+    const g = { id: newConvId("G:"), name: clean, admin: me.id, members: mem, v: 1, left: false };
+    groups[g.id] = g; await saveGroups();
+    await queueInfo(g);
+    openChat(g.id);
+  }
+  async function updateGroup(gid, name, ids) {
+    const g = groups[gid];
+    if (!g || g.admin !== me.id || g.left) return;
+    const keep = g.members.filter((x) => x.id === me.id || ids.includes(x.id));
+    const added = ids.filter((i) => !keep.some((x) => x.id === i) && contacts[i]).map((i) => memberOfContact(contacts[i]));
+    const removed = g.members.filter((x) => x.id !== me.id && !ids.includes(x.id)).map((x) => x.id);
+    const ng = { ...g, name: name.trim().slice(0, 40) || g.name, members: [...keep, ...added], v: g.v + 1 };
+    groups[gid] = ng;
+    gout = gout.filter((o) => !(removed.includes(o.to) && msgs.some((x) => x.id === o.m && x.peer === gid)));
+    await saveGroups();
+    await queueInfo(ng, removed);
+    view = { name: "ginfo", id: gid }; render();
+  }
+  async function leaveGroup(gid) {
+    const g = groups[gid];
+    if (!g || g.left) return;
+    const gh = gid.slice(2), others = g.members.filter((x) => x.id !== me.id);
+    gout = gout.filter((o) => !msgs.some((x) => x.id === o.m && x.peer === gid));
+    if (g.admin === me.id && others.length) {
+      const ng = { ...g, admin: others[0].id, members: others, v: g.v + 1 };
+      groups[gid] = { ...ng, left: true };
+      await queueInfo(ng);
+    } else {
+      groups[gid] = { ...g, left: true };
+      await queueOut("leave:" + gh, others.map((x) => x.id), JSON.stringify({ k: "gleave", g: gh }));
+    }
+    await saveGroups(); await saveGout();
+  }
+  async function createList(name, ids) {
+    const clean = name.trim().slice(0, 40), mem = [...new Set(ids.filter((i) => contacts[i]))];
+    if (!clean || !mem.length) return;
+    const l = { id: newConvId("L:"), name: clean, members: mem };
+    lists[l.id] = l; await saveGroups(); openChat(l.id);
+  }
+  async function updateList(id, name, ids) {
+    const l = lists[id]; if (!l) return;
+    const mem = [...new Set(ids.filter((i) => contacts[i]))]; if (!mem.length) return;
+    lists[id] = { ...l, name: name.trim().slice(0, 40) || l.name, members: mem };
+    await saveGroups(); view = { name: "ginfo", id }; render();
+  }
+  async function deleteConversation(id) {
+    if (id.startsWith("G:")) { if (groups[id] && !groups[id].left) await leaveGroup(id); delete groups[id]; }
+    if (id.startsWith("L:")) delete lists[id];
+    for (const x of msgs.filter((y) => y.peer === id)) if (x.kind !== "TEXT") await delKey("m:" + x.id);
+    msgs = msgs.filter((y) => y.peer !== id);
+    await saveMsgs(); await saveGroups();
+    view = { name: "home" }; render();
+  }
+
+  async function broadcast(lid, body, kind, bytes, dur) {
+    const l = lists[lid]; if (!l) return;
+    for (const id of l.members.filter((i) => contacts[i])) {
+      if (!bytes) await sendText(id, body); else await sendMedia(id, kind, bytes, dur);
+    }
+    const x = { id: crypto.randomUUID(), peer: lid, out: true, body, ts: Date.now(), st: "S", kind, dur: dur || 0, exp: 0 };
+    if (bytes) await put("m:" + x.id, bytes);
+    msgs.push(x); await saveMsgs();
+  }
+  async function sendGroupMessage(gid, body, kind, bytes, dur) {
+    const g = groups[gid]; if (!g || g.left) return;
+    const x = { id: crypto.randomUUID(), peer: gid, out: true, body, ts: Date.now(), st: "P", kind, dur: dur || 0, exp: 0, from: me.id };
+    if (bytes) await put("m:" + x.id, bytes);
+    msgs.push(x); await saveMsgs();
+    const to = g.members.map((y) => y.id).filter((i) => i !== me.id);
+    if (!to.length) { x.st = "D"; await saveMsgs(); return; }
+    await queueOut(x.id, to);
+  }
+  function groupInfoJson(g) {
+    const admin = g.members.find((x) => x.id === g.admin);
+    return { k: "ginfo", g: g.id.slice(2), n: g.name, a: admin ? admin.pub : "", m: g.members.map((x) => ({ n: x.name, k: x.pub })), v: g.v };
+  }
+  async function queueInfo(g, extra = []) {
+    const to = [...new Set([...g.members.map((x) => x.id), ...extra])].filter((i) => i !== me.id);
+    await queueOut("info:" + g.id.slice(2), to, JSON.stringify(groupInfoJson(g)));
+  }
+  async function queueOut(mid, to, payload = "") {
+    for (const tt of to) { gout = gout.filter((o) => !(o.m === mid && o.to === tt)); gout.push({ m: mid, to: tt, s: false, p: payload }); }
+    await saveGout(); flushSoon();
+  }
+  async function flushGroupOut() {
+    for (const o of gout.slice()) if (!o.s) await transmitGroup(o);
+  }
+  async function transmitGroup(o) {
+    const key = o.m + ">" + o.to;
+    if (inFlight.has(key)) return;
+    let inners;
+    if (o.p) { try { inners = [JSON.parse(o.p)]; } catch (e) { return dropOut(o); } }
+    else {
+      const x = msgs.find((y) => y.id === o.m); if (!x) return dropOut(o);
+      const gh = x.peer.slice(2);
+      if (x.kind === "TEXT") inners = [{ k: "text", g: gh, id: x.id, body: x.body, ts: x.ts }];
+      else {
+        const bytes = await get("m:" + x.id); if (!bytes) return dropOut(o);
+        const n = Math.ceil(bytes.length / CHUNK);
+        inners = [{ k: "media", g: gh, id: x.id, kind: x.kind, ts: x.ts, n, dur: x.dur || 0 }];
+        for (let i = 0; i < n; i++) inners.push({ k: "chunk", g: gh, id: x.id, i, d: b64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) });
+      }
+    }
+    try { peerPub(o.to); } catch (e) { return dropOut(o); }
+    inFlight.add(key);
+    const frames = [];
+    for (const inner of inners) frames.push(await sealFrame(o.to, inner));
+    await saveRatchets();
+    const box = await boxId(await boxSecret(o.to, true));
+    const ok = await relaySend(frames.map((f) => ({ box, data: f })));
+    inFlight.delete(key);
+    if (ok) {
+      const e = gout.find((y) => y.m === o.m && y.to === o.to);
+      if (e) { e.s = true; await saveGout(); }
+      const x = msgs.find((y) => y.id === o.m);
+      if (x && x.st === "P" && !gout.some((y) => y.m === o.m && !y.s)) { x.st = "S"; await saveMsgs(); }
+    }
+  }
+  async function dropOut(o) { gout = gout.filter((y) => !(y.m === o.m && y.to === o.to)); await saveGout(); }
+  async function onGroupAck(from, id) {
+    const n = gout.length;
+    gout = gout.filter((o) => !(o.m === id && o.to === from));
+    if (gout.length === n) return;
+    await saveGout();
+    if (!id.startsWith("info:") && !id.startsWith("leave:") && !gout.some((o) => o.m === id)) {
+      const x = msgs.find((y) => y.id === id); if (x && x.st !== "D") { x.st = "D"; await saveMsgs(); }
+    }
+  }
+  const groupAck = (to, gh, id) => sendInner(to, { k: "ack", g: gh, id });
+
+  async function handleGroupInner(from, inner) {
+    const gh = String(inner.g || "");
+    if (!/^[0-9a-f]{32}$/.test(gh)) return;
+    const gid = "G:" + gh, g = groups[gid];
+    switch (inner.k) {
+      case "ginfo": {
+        await groupAck(from, gh, "info:" + gh);
+        const v = inner.v | 0 || 1;
+        let adminPub; try { adminPub = unb64(inner.a); } catch (e) { return; }
+        const adminId = await H.fingerprint(adminPub);
+        if (!g) { if (adminId !== from || !contacts[from]) return; }
+        else if (from !== g.admin || v <= g.v) return;
+        const mem = [];
+        for (const o of (Array.isArray(inner.m) ? inner.m : []).slice(0, 256)) {
+          try {
+            const pub = unb64(o.k); await H.importPub(pub);
+            const id = await H.fingerprint(pub);
+            if (!mem.some((x) => x.id === id)) mem.push({ id, name: String(o.n || "").replace(/\|/g, "").trim().slice(0, 30) || "?", pub: b64(pub) });
+          } catch (e) {}
+        }
+        if (!mem.some((x) => x.id === adminId)) return;
+        const stillIn = mem.some((x) => x.id === me.id);
+        if (!g && !stillIn) return;
+        groups[gid] = { id: gid, name: String(inner.n || "").trim().slice(0, 40) || "?", admin: adminId, members: mem, v, left: !stillIn };
+        await saveGroups();
+        if (!g) notify();
+        break;
+      }
+      case "gleave": {
+        await groupAck(from, gh, "leave:" + gh);
+        if (!g || !g.members.some((x) => x.id === from)) return;
+        const iAmAdmin = g.admin === me.id;
+        const ng = { ...g, members: g.members.filter((x) => x.id !== from), v: iAmAdmin ? g.v + 1 : g.v };
+        groups[gid] = ng;
+        gout = gout.filter((o) => !(o.to === from && msgs.some((x) => x.id === o.m && x.peer === gid)));
+        await saveGout(); await saveGroups();
+        if (iAmAdmin && !g.left) await queueInfo(ng);
+        break;
+      }
+      case "ack": await onGroupAck(from, String(inner.id || "")); break;
+      case "text": case "media": case "chunk": {
+        if (!g || g.left || !g.members.some((x) => x.id === from)) return;
+        const id = String(inner.id || ""); if (!id || id.length > 64) return;
+        if (inner.k === "text") {
+          if (!msgs.some((x) => x.id === id)) {
+            msgs.push({ id, peer: gid, out: false, body: String(inner.body || "").slice(0, MAX_TEXT), ts: +inner.ts || Date.now(), st: "R", kind: "TEXT", dur: 0, exp: 0, from });
+            await saveMsgs(); notify();
+          }
+          await groupAck(from, gh, id);
+        } else if (inner.k === "media") {
+          const n = +inner.n;
+          if (!["IMAGE", "VOICE"].includes(inner.kind) || !(n >= 1 && n <= MAX_CHUNKS)) return;
+          if (msgs.some((x) => x.id === id)) return groupAck(from, gh, id);
+          incoming[gid + "|" + from + ":" + id] = { kind: inner.kind, ts: +inner.ts || Date.now(), dur: +inner.dur || 0, parts: new Array(n), got: 0 };
+        } else {
+          const key = gid + "|" + from + ":" + id, inc = incoming[key];
+          if (!inc) return;
+          const i = +inner.i;
+          if (!(i >= 0 && i < inc.parts.length) || inc.parts[i]) return;
+          try { inc.parts[i] = unb64(inner.d); } catch (e) { return; }
+          inc.got++;
+          if (inc.got === inc.parts.length) {
+            delete incoming[key];
+            await put("m:" + id, cat(...inc.parts));
+            msgs.push({ id, peer: gid, out: false, body: "", ts: inc.ts, st: "R", kind: inc.kind, dur: inc.dur, exp: 0, from });
+            await saveMsgs(); notify();
+            await groupAck(from, gh, id);
+          }
+        }
+        break;
+      }
+    }
+  }
 
   // ---------- الفحص الدوري ----------
   let polling = false, pollTimer = 0;
@@ -369,7 +624,7 @@
     polling = true;
     try {
       const plan = [];
-      for (const id of Object.keys(contacts)) plan.push([hex(await boxSecret(id, false)), id]);
+      for (const id of knownPeers()) plan.push([hex(await boxSecret(id, false)), id]);
       plan.push([hex(me.introSecret), null]);
       const got = await relayFetch(plan.map((p) => p[0]));
       if (got) {
@@ -380,7 +635,7 @@
           (acks[p[0]] = acks[p[0]] || []).push(g.id);
           let j; try { j = JSON.parse(g.data); } catch (e) { continue; }
           if (p[1] === null) { if (j.t === "intro") await handleIntro(j); }
-          else if (contacts[p[1]]) await handleFrame(p[1], j);
+          else if (isKnown(p[1])) await handleFrame(p[1], j);
         }
         const items = Object.entries(acks).map(([secret, ids]) => ({ secret, ids }));
         if (items.length) post("/v1/ack", { items });
@@ -429,6 +684,8 @@
   async function sendText(id, text) {
     const body = text.trim().slice(0, MAX_TEXT);
     if (!body) return;
+    if (id.startsWith("L:")) return broadcast(id, body, "TEXT", null, 0);
+    if (id.startsWith("G:")) return sendGroupMessage(id, body, "TEXT", null, 0);
     const ttl = contacts[id].ttl || 0;
     msgs.push({ id: crypto.randomUUID(), peer: id, out: true, body, ts: Date.now(), st: "P", kind: "TEXT", dur: 0, exp: expiryFor(ttl) });
     await saveMsgs(); flushSoon();
@@ -436,6 +693,8 @@
 
   async function sendMedia(id, kind, bytes, dur) {
     if (!bytes.length || bytes.length > CHUNK * MAX_CHUNKS) return toast(t.tooBig);
+    if (id.startsWith("L:")) return broadcast(id, "", kind, bytes, dur);
+    if (id.startsWith("G:")) return sendGroupMessage(id, "", kind, bytes, dur);
     const ttl = contacts[id].ttl || 0;
     const x = { id: crypto.randomUUID(), peer: id, out: true, body: "", ts: Date.now(), st: "P", kind, dur: dur || 0, exp: expiryFor(ttl) };
     await put("m:" + x.id, bytes);
@@ -535,11 +794,12 @@
     return bg;
   }
   const fmtTime = (ts) => new Date(ts).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
-  const unread = (id) => msgs.filter((x) => x.peer === id && !x.out && x.ts > (contacts[id].read || 0)).length;
+  const convOf = (id) => contacts[id] || groups[id] || lists[id];
+  const unread = (id) => msgs.filter((x) => x.peer === id && !x.out && x.ts > ((convOf(id) || {}).read || 0)).length;
   const initial = (n) => (n || "?").trim().charAt(0).toUpperCase();
 
   function notify() {
-    const n = Object.keys(contacts).reduce((s, id) => s + (view.name === "chat" && view.id === id ? 0 : unread(id)), 0) + requests.length;
+    const n = [...Object.keys(contacts), ...Object.keys(groups)].reduce((s, id) => s + (view.name === "chat" && view.id === id ? 0 : unread(id)), 0) + requests.length;
     document.title = (n ? `(${n}) ` : "") + t.app;
     try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {}
   }
@@ -547,17 +807,19 @@
   // تحديث خفيف: لا نعيد بناء الشاشة (حتى لا تُغلق لوحة المفاتيح) إلا إذا تغيّر شيء
   let lastSig = "";
   const sig = () => [view.name, view.id, online, msgs.length, msgs.map((x) => x.st).join(""), requests.length,
-    Object.values(contacts).map((c) => c.id + c.ttl + c.name).join()].join("|");
+    Object.values(contacts).map((c) => c.id + c.ttl + c.name).join(),
+    Object.values(groups).map((g) => g.id + g.v + g.left + g.name).join(), Object.values(lists).map((l) => l.id + l.name + l.members.length).join()].join("|");
   function refresh(bottom) {
     const s = sig();
     if (s === lastSig) return;
-    if (view.name === "chat" && contacts[view.id] && $(".chat") && $(".chat").dataset.id === view.id) {
+    if (view.name === "chat" && contacts[view.id] && $(".chat") && $(".chat").dataset.id === view.id ||
+        view.name === "chat" && (groups[view.id] || lists[view.id]) && $(".chat") && $(".chat").dataset.id === view.id && $(".chat").dataset.v === convSig(view.id)) {
       const box = $(".msgs");
       const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
       box.replaceChildren(...chatList(view.id).map(bubble));
-      const c = contacts[view.id], ban = $(".chat .banner.soft");
-      if (ban) ban.textContent = c.ttl ? t.ttlBanner(t.ttlNames[c.ttl] || c.ttl + "s") : "";
-      if (ban) ban.hidden = !c.ttl;
+      const c = convOf(view.id), ban = $(".chat .banner.soft");
+      if (ban && contacts[view.id]) ban.textContent = c.ttl ? t.ttlBanner(t.ttlNames[c.ttl] || c.ttl + "s") : "";
+      if (ban && contacts[view.id]) ban.hidden = !c.ttl;
       if (atBottom || bottom) box.scrollTop = box.scrollHeight;
       c.read = Date.now();
       lastSig = s; notify();
@@ -576,11 +838,15 @@
     const keepScroll = view.name === "chat" && !scrollEnd && $(".msgs") ? $(".msgs").scrollTop : null;
     const atBottom = $(".msgs") ? $(".msgs").scrollHeight - $(".msgs").scrollTop - $(".msgs").clientHeight < 60 : true;
     const active = document.activeElement && document.activeElement.id;
-    app.replaceChildren(!me ? onboarding() : view.name === "chat" && contacts[view.id] ? chat(view.id) : view.name === "settings" ? settings() : home());
+    app.replaceChildren(!me ? onboarding()
+      : view.name === "chat" && convOf(view.id) ? chat(view.id)
+      : view.name === "ginfo" && convOf(view.id) ? groupInfo(view.id)
+      : view.name === "pick" ? pick(view.kind, view.id)
+      : view.name === "settings" ? settings() : home());
     if (view.name === "chat") {
       const box = $(".msgs");
       if (box) box.scrollTop = scrollEnd || atBottom ? box.scrollHeight : keepScroll;
-      contacts[view.id] && (contacts[view.id].read = Date.now());
+      convOf(view.id) && (convOf(view.id).read = Date.now());
       if (active === "composer") { const c = $("#composer"); c && (c.focus(), c.setSelectionRange(c.value.length, c.value.length)); }
     }
     lastSig = sig();
@@ -600,7 +866,7 @@
   }
 
   function home() {
-    const ids = Object.keys(contacts).sort((a, b) => lastTs(b) - lastTs(a));
+    const ids = [...Object.keys(contacts), ...Object.keys(groups), ...Object.keys(lists)].sort((a, b) => lastTs(b) - lastTs(a));
     return el("div", { class: "screen" },
       el("header", {}, el("h2", {}, t.app),
         el("button", { class: "icon", "aria-label": t.settings, onclick: () => { view = { name: "settings" }; render(); } }, "⚙︎")),
@@ -609,17 +875,21 @@
       el("div", { class: "actions" },
         el("button", { class: "primary", onclick: showMyLink }, t.myLink),
         el("button", { class: "ghost", onclick: showAddLink }, t.addLink)),
+      el("div", { class: "actions small-actions" },
+        el("button", { class: "text", onclick: () => { view = { name: "pick", kind: "G" }; render(); } }, "👥 " + t.newGroup),
+        el("button", { class: "text", onclick: () => { view = { name: "pick", kind: "L" }; render(); } }, "📢 " + t.newList)),
       requests.map((r) => el("div", { class: "card req" },
         el("b", {}, t.reqTitle(r.name)), el("p", { class: "muted" }, t.reqSub),
         el("div", { class: "row" },
           el("button", { class: "primary", onclick: () => run(() => acceptRequest(r)) }, t.accept),
           el("button", { class: "ghost", onclick: async () => { requests = requests.filter((x) => x.id !== r.id); await saveRequests(); render(); } }, t.ignore)))),
       ids.length ? el("ul", { class: "list" }, ids.map((id) => {
-        const c = contacts[id], last = chatList(id).pop(), u = unread(id);
+        const name = convName(id), last = chatList(id).pop(), u = unread(id);
+        const who = last && id.startsWith("G:") && !last.out ? memberName(id, last.from) + ": " : "";
         return el("li", { onclick: () => openChat(id) },
-          el("span", { class: "avatar" }, initial(c.name)),
-          el("div", { class: "grow" }, el("b", {}, c.name),
-            el("div", { class: "muted ellip" }, last ? (last.kind === "IMAGE" ? "📷 " + t.photo : last.kind === "VOICE" ? "🎤 " + t.voice : last.body) : "")),
+          el("span", { class: "avatar" }, id.startsWith("G:") ? "👥" : id.startsWith("L:") ? "📢" : initial(name)),
+          el("div", { class: "grow" }, el("b", { class: "ellip" }, name),
+            el("div", { class: "muted ellip" }, last ? who + (last.kind === "IMAGE" ? "📷 " + t.photo : last.kind === "VOICE" ? "🎤 " + t.voice : last.body) : "")),
           u ? el("span", { class: "badge" }, String(u)) : last ? el("span", { class: "muted small" }, fmtTime(last.ts)) : null);
       })) : el("p", { class: "empty muted" }, t.noChats));
   }
@@ -651,8 +921,10 @@
     setTimeout(() => ta.focus(), 50);
   }
 
+  const convSig = (id) => { const g = groups[id] || lists[id]; return g ? String(g.v || 0) + (g.left ? "L" : "") + (g.members || []).length : ""; };
+
   function chat(id) {
-    const c = contacts[id];
+    const c = contacts[id], g = groups[id], bl = lists[id];
     const list = chatList(id);
     const ta = el("textarea", { id: "composer", rows: 1, placeholder: t.typeMsg, maxlength: MAX_TEXT });
     ta.value = draft[id] || "";
@@ -664,21 +936,88 @@
     const file = el("input", { type: "file", accept: "image/*", hidden: true });
     file.addEventListener("change", async () => { const f = file.files[0]; if (!f) return; const b = await compressImage(f); run(async () => { await sendMedia(id, "IMAGE", b); refresh(true); }); });
 
-    return el("div", { class: "screen chat", "data-id": id },
-      el("header", {},
-        el("button", { class: "icon", "aria-label": "back", onclick: () => { view = { name: "home" }; render(); } }, lang === "ar" ? "→" : "←"),
+    const back = el("button", { class: "icon", "aria-label": "back", onclick: () => { view = { name: "home" }; render(); } }, lang === "ar" ? "→" : "←");
+    const openInfo = () => { view = { name: "ginfo", id }; render(); };
+    const header = c ? el("header", {}, back,
         el("span", { class: "avatar sm" }, initial(c.name)),
         el("div", { class: "grow" }, el("b", {}, c.name), c.byLink ? el("div", { class: "muted small" }, t.unverified) : null),
         el("button", { class: "icon" + (c.ttl ? " on" : ""), "aria-label": t.ttl, onclick: () => ttlDialog(id) }, "⏱"),
-        el("button", { class: "icon", "aria-label": t.delContact, onclick: () => dialog(null, el("p", {}, t.delContactQ), [[t.cancel], [t.del, () => run(async () => { await deleteContact(id); view = { name: "home" }; render(); }), "danger"]]) }, "🗑")),
-      el("div", { class: "banner soft", hidden: !c.ttl }, c.ttl ? t.ttlBanner(t.ttlNames[c.ttl] || c.ttl + "s") : ""),
-      el("div", { class: "msgs" }, list.map(bubble)),
-      el("div", { class: "composer" },
+        el("button", { class: "icon", "aria-label": t.delContact, onclick: () => dialog(null, el("p", {}, t.delContactQ), [[t.cancel], [t.del, () => run(async () => { await deleteContact(id); view = { name: "home" }; render(); }), "danger"]]) }, "🗑"))
+      : el("header", {}, back,
+        el("span", { class: "avatar sm", onclick: openInfo }, g ? "👥" : "📢"),
+        el("div", { class: "grow", onclick: openInfo }, el("b", { class: "ellip" }, convName(id)),
+          el("div", { class: "muted small ellip" }, g ? (g.left ? t.leftNote : g.members.map((x) => x.id === me.id ? t.you : memberName(id, x.id)).join("، ")) : t.recipients(bl.members.length))),
+        el("button", { class: "icon", "aria-label": "info", onclick: openInfo }, "ⓘ"));
+    const composer = g && g.left ? el("div", { class: "composer muted center" }, t.leftNote) : el("div", { class: "composer" },
         file,
         el("button", { class: "icon", "aria-label": t.photo, onclick: () => file.click() }, "📷"),
         rec ? el("button", { class: "rec grow", onclick: () => toggleRecord(id) }, "● " + t.recording) : ta,
         !rec && window.MediaRecorder ? el("button", { class: "icon", "aria-label": t.voice, onclick: () => toggleRecord(id) }, "🎤") : null,
-        rec ? null : el("button", { class: "send", "aria-label": "send", onclick: send }, lang === "ar" ? "◀" : "▶")));
+        rec ? null : el("button", { class: "send", "aria-label": "send", onclick: send }, lang === "ar" ? "◀" : "▶"));
+    return el("div", { class: "screen chat", "data-id": id, "data-v": convSig(id) }, header,
+      c ? el("div", { class: "banner soft", hidden: !c.ttl }, c.ttl ? t.ttlBanner(t.ttlNames[c.ttl] || c.ttl + "s") : "")
+        : el("div", { class: "banner soft" }, g ? t.groupNote : t.listNote),
+      el("div", { class: "msgs" }, list.map(bubble)),
+      composer);
+  }
+
+  // ---------- إنشاء/تعديل جروب أو قائمة ----------
+  function pick(kind, editId) {
+    const isG = kind === "G", ed = editId ? (isG ? groups[editId] : lists[editId]) : null;
+    const sel = new Set(ed ? (isG ? ed.members.map((x) => x.id).filter((i) => i !== me.id) : ed.members) : []);
+    const extra = isG && ed ? ed.members.filter((x) => x.id !== me.id && !contacts[x.id]) : [];
+    const name = el("input", { maxlength: 40, placeholder: isG ? t.groupName : t.listName, value: ed ? ed.name : "" });
+    const count = el("b", {}, t.chooseFriends(sel.size + extra.length));
+    const btn = el("button", { class: "primary block" }, ed ? t.save : t.create);
+    const upd = () => { count.textContent = t.chooseFriends(sel.size + extra.length); btn.disabled = !name.value.trim() || !(sel.size + extra.length); };
+    name.addEventListener("input", upd);
+    const friends = Object.values(contacts).sort((a, b) => a.name.localeCompare(b.name));
+    btn.onclick = () => run(async () => {
+      const ids = [...sel, ...extra.map((x) => x.id)];
+      if (isG) ed ? await updateGroup(editId, name.value, ids) : await createGroup(name.value, ids);
+      else ed ? await updateList(editId, name.value, ids) : await createList(name.value, ids);
+    });
+    setTimeout(upd, 0);
+    return el("div", { class: "screen" },
+      el("header", {},
+        el("button", { class: "icon", onclick: () => { view = editId ? { name: "ginfo", id: editId } : { name: "home" }; render(); } }, lang === "ar" ? "→" : "←"),
+        el("h2", { class: "grow" }, isG ? (ed ? t.editGroup : t.newGroup) : (ed ? t.editList : t.newList))),
+      el("div", { class: "card" }, name, el("p", { class: "muted small" }, isG ? t.groupNote : t.listNote), count),
+      friends.length ? el("ul", { class: "list picker" }, friends.map((f) => {
+        const cb = el("input", { type: "checkbox" });
+        cb.checked = sel.has(f.id);
+        cb.addEventListener("change", () => { cb.checked ? sel.add(f.id) : sel.delete(f.id); upd(); });
+        return el("li", { onclick: (e) => { if (e.target !== cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event("change")); } } },
+          cb, el("span", { class: "avatar sm" }, initial(f.name)), el("b", { class: "grow ellip" }, f.name));
+      }).concat(extra.map((x) => el("li", {}, el("span", { class: "avatar sm" }, initial(x.name)), el("span", { class: "grow muted" }, x.name)))))
+        : el("p", { class: "empty muted" }, t.pickNoFriends),
+      btn);
+  }
+
+  // ---------- معلومات الجروب / القائمة ----------
+  function groupInfo(id) {
+    const g = groups[id], bl = lists[id];
+    const admin = g && g.admin === me.id && !g.left;
+    const rows = g ? g.members.map((x) => el("li", {},
+        el("span", { class: "avatar sm" }, initial(x.id === me.id ? me.name : memberName(id, x.id))),
+        el("div", { class: "grow" }, el("b", {}, x.id === me.id ? t.you : memberName(id, x.id)),
+          !contacts[x.id] && x.id !== me.id ? el("div", { class: "muted small" }, t.notFriend) : null),
+        x.id === g.admin ? el("span", { class: "tag" }, t.admin) : null))
+      : bl.members.map((mid) => el("li", {}, el("span", { class: "avatar sm" }, initial(convName(mid))), el("b", { class: "grow" }, convName(mid) || "?")));
+    return el("div", { class: "screen" },
+      el("header", {},
+        el("button", { class: "icon", onclick: () => { view = { name: "chat", id }; render(true); } }, lang === "ar" ? "→" : "←"),
+        el("h2", { class: "grow" }, g ? t.groupInfo : t.listInfo)),
+      el("div", { class: "card center" },
+        el("div", { class: "avatar big" }, g ? "👥" : "📢"),
+        el("h3", {}, convName(id)),
+        el("div", { class: "muted small" }, g ? t.members(g.members.length) : t.recipients(bl.members.length)),
+        g && g.left ? el("div", { class: "muted small" }, t.leftNote) : null),
+      el("ul", { class: "list" }, rows),
+      admin || bl ? el("button", { class: "ghost block", onclick: () => { view = { name: "pick", kind: g ? "G" : "L", id }; render(); } }, g ? t.editGroup : t.editList) : null,
+      g && !g.left
+        ? el("button", { class: "danger block", onclick: () => dialog(t.leave, el("p", {}, t.leaveQ), [[t.cancel], [t.leave, () => run(async () => { await leaveGroup(id); render(); }), "danger"]]) }, t.leave)
+        : el("button", { class: "danger block", onclick: () => dialog(null, el("p", {}, t.delConvQ), [[t.cancel], [t.del, () => run(() => deleteConversation(id)), "danger"]]) }, g ? t.delChat : t.delList));
   }
 
   function bubble(x) {
@@ -694,7 +1033,8 @@
       });
       content = holder;
     }
-    return el("div", { class: "b " + (x.out ? "out" : "in") }, content,
+    const sender = x.peer && x.peer.startsWith("G:") && !x.out ? el("div", { class: "who" }, memberName(x.peer, x.from)) : null;
+    return el("div", { class: "b " + (x.out ? "out" : "in") }, sender, content,
       el("div", { class: "meta" }, (x.exp ? "⏱ " : "") + fmtTime(x.ts) + " " + status));
   }
 
@@ -754,6 +1094,9 @@
       const r = (await get("ratchets")) || {};
       ratchets = r.s || {}; meta = r.m || {};
       requests = (await get("requests")) || [];
+      const gl = (await get("groups")) || {};
+      groups = gl.g || {}; lists = gl.l || {};
+      gout = (await get("gout")) || [];
       sweep();
     }
     render();
