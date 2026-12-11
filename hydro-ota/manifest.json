@@ -1,25 +1,33 @@
 {
  "app": "com.hydro.calc",
- "v": 1081,
+ "v": 1082,
  "minNative": 107,
- "time": "2026-12-09 14:40",
+ "time": "2026-12-11 04:20",
  "note": "",
  "files": {
   "app.html": {
-   "h": "f8d1bf554a46427961b152cc8bf675c9bad2e86503417c064ba68857c26254f5",
-   "s": 723863
+   "h": "311469ec8eb36c13eceb817ab4611a5d838b41fd1b2ae2352bbb25508310d57a",
+   "s": 723978
   },
   "ext107.js": {
    "h": "64ec9acb86cfecbaf366c37ca7c52f3aec9385694260f3e6417162aee9eff9df",
    "s": 63999
+  },
+  "ext112.js": {
+   "h": "1e7461d6b1121d60a95e90d4846e75970b16afbf99b13f44411d7e6908cc5241",
+   "s": 26139
+  },
+  "ext96.js": {
+   "h": "c5240c3bcf4e56292304c5751a3553518e4e8fd44f1db577655b8b487d2f3e5b",
+   "s": 25735
   },
   "ext97.js": {
    "h": "2bc019b07e55698cb8d67e6486a2d6b8d18b06a97e2785f1b48dfd19db14e229",
    "s": 4460
   },
   "i18n_x.js": {
-   "h": "9419baa55a934460bc914d6701e5777062816270f9c0e4091b6446a0cb76376b",
-   "s": 510561
+   "h": "6349d8da85822d4d61dc1bf9b6cd08af110640bbc0e3771028e4e0d4b6904cda",
+   "s": 1772961
   },
   "mod_farm.js": {
    "h": "eb48c543fe639fc7e1e59d0f66e2a10c34c83eb65c98035f851512ba76856a7f",
@@ -30,8 +38,8 @@
    "s": 166541
   },
   "mod_tools.js": {
-   "h": "ae96c240b64e70077f29cd8b79dd41747acc2362cc8687a023ad174606ae884c",
-   "s": 98767
+   "h": "1a862643dddfeaf901abf957c8b14e8a6bf6e7950a8d2e42621b5c202822b797",
+   "s": 99981
   }
  }
 }
