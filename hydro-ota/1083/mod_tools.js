@@ -426,7 +426,7 @@ window.__maybeReview=function(conf,kind){try{
   setTimeout(fire,3000);}}catch(_){}};
 /* ================= DISEASE RISK FROM WEATHER (v8.0) =================
    Simplified infection-risk rules on the daily forecast (mean temp, mean/max RH, rain). Levels: 0 low, 1 medium, 2 high. */
-var RK={
+var RK={needCity:M("📍 حدّد مدينتك بالأعلى لنحسب خطر الأمراض الفطرية من توقعات الطقس للأيام القادمة.","📍 Set your city above and we'll estimate fungal disease risk from the coming days' forecast.","📍 Indiquez votre ville ci-dessus pour estimer le risque de maladies fongiques selon la météo des prochains jours.","📍 Indica tu ciudad arriba y estimaremos el riesgo de enfermedades fúngicas según el pronóstico de los próximos días.","📍 在上方设置你的城市，我们会根据未来几天的天气预报估算真菌病害风险。","📍 ऊपर अपना शहर चुनें, हम आने वाले दिनों के मौसम से फफूंद रोग का खतरा आँकेंगे।","📍 Defina sua cidade acima e estimaremos o risco de doenças fúngicas pela previsão dos próximos dias.","📍 Stel hierboven je stad in, dan schatten we het risico op schimmelziekten uit de weersvoorspelling."),
  title:M("🦠 إنذار الأمراض من الطقس","🦠 Weather disease-risk alert","🦠 Alerte maladies (météo)","🦠 Alerta de enfermedades (clima)","🦠 天气病害风险预警","🦠 मौसम से रोग-जोखिम चेतावनी","🦠 Alerta de doenças (clima)","🦠 Ziekterisico door weer"),
  sub:M("تقدير للأيام الثلاثة القادمة حسب الحرارة والرطوبة والمطر في مدينتك.","Estimate for the next 3 days from temperature, humidity and rain in your city.","Estimation sur 3 jours selon température, humidité et pluie.","Estimación de 3 días según temperatura, humedad y lluvia.","根据你所在城市未来 3 天的温度、湿度和降雨估算。","आपके शहर के तापमान, आर्द्रता व वर्षा से अगले 3 दिन का अनुमान।","Estimativa de 3 dias por temperatura, umidade e chuva.","Schatting voor 3 dagen op basis van temperatuur, vocht en regen."),
  high:M("مرتفع","High","Élevé","Alto","高","उच्च","Alto","Hoog"),
@@ -465,7 +465,7 @@ function riskList(c){if(!c||!Array.isArray(c.days))return null;var t=ymd(new Dat
  var out=[];RD.forEach(function(r){var lv=0,ds=[];fut.forEach(function(d){var x=dayRisk(d)[r.k]||0;if(x>lv)lv=x;if(x>=1)ds.push(dayLbl(d.d));});if(lv)out.push({r:r,lv:lv,ds:ds});});
  out.sort(function(a,b){return b.lv-a.lv||b.ds.length-a.ds.length;});return {list:out,hasRh:fut[0].rh!==undefined&&fut[0].rh!==null};}
 window.__disRisk=function(){var c=wxCache();if(!c||!(Date.now()-(+c.t||0)<36*3600e3))return null;return riskList(c);};
-window.__riskCard=function(host){try{host.innerHTML="";ensureCss();var c=wxCache();if(!c||!wxLoc())return;var R=riskList(c);if(!R)return;
+window.__riskCard=function(host){try{host.innerHTML="";ensureCss();var c=wxCache();if(!wxLoc()){var hc=el("div",{"class":"tlcard"});hc.appendChild(el("div",{"class":"tlh"},T(RK.title)));hc.appendChild(el("div",{"class":"tlnote"},T(RK.needCity)));host.appendChild(hc);return;}if(!c)return;var R=riskList(c);if(!R)return;
  var card=el("div",{"class":"tlcard"});card.appendChild(el("div",{"class":"tlh"},T(RK.title)));card.appendChild(el("div",{"class":"tlnote"},T(RK.sub)));
  var hi=R.list.filter(function(x){return x.lv>=1;});if(!hi.length)card.appendChild(el("div",{"class":"tlok"},T(RK.none)));
  hi.forEach(function(x){var b=el("div",{"class":x.lv>=2?"tlwarn":"tlok",style:x.lv>=2?"":"background:#FFFBEA;color:#6b5500"});b.appendChild(el("div",{style:"font-weight:900"},(x.lv>=2?"🔴 ":"🟡 ")+T(x.r.n)+" — "+T(x.lv>=2?RK.high:RK.med)));

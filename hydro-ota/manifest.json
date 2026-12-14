@@ -1,13 +1,13 @@
 {
  "app": "com.hydro.calc",
- "v": 1082,
+ "v": 1083,
  "minNative": 107,
- "time": "2026-12-11 04:20",
+ "time": "2026-12-14 10:51",
  "note": "",
  "files": {
   "app.html": {
-   "h": "311469ec8eb36c13eceb817ab4611a5d838b41fd1b2ae2352bbb25508310d57a",
-   "s": 723978
+   "h": "66e92b94c954860bca3d80e465cebc7e03c7ab3a89026e38d17de553a6ce4a5e",
+   "s": 724013
   },
   "ext107.js": {
    "h": "64ec9acb86cfecbaf366c37ca7c52f3aec9385694260f3e6417162aee9eff9df",
@@ -16,6 +16,10 @@
   "ext112.js": {
    "h": "1e7461d6b1121d60a95e90d4846e75970b16afbf99b13f44411d7e6908cc5241",
    "s": 26139
+  },
+  "ext115.js": {
+   "h": "467cf24362d24e9e78d7f2c19d53fda954de32789eb6909513d33254daab9c30",
+   "s": 36805
   },
   "ext96.js": {
    "h": "c5240c3bcf4e56292304c5751a3553518e4e8fd44f1db577655b8b487d2f3e5b",
