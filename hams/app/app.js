@@ -47,6 +47,13 @@
       leftNote: "لم تعد عضواً في هذا الجروب", admin: "مشرف", you: "أنت", notFriend: "ليس من أصدقائك",
       leave: "الخروج من الجروب", leaveQ: "الخروج من هذا الجروب؟ لن تصلك رسائله بعد الآن.",
       delChat: "حذف المحادثة", delList: "حذف القائمة", delConvQ: "حذفها مع كل رسائلها من هذا الجهاز؟",
+      friends: "الأصدقاء", noFriends: "لا أصدقاء بعد.", removeFriend: "إزالة الصديق",
+      removeFriendQ: (n) => `إزالة ${n} من أصدقائك؟ ستُحذف محادثته من هذا الجهاز ولن تصلك رسائله. يمكنك إضافته من جديد برابطه.`,
+      delChatQ: "حذف هذه المحادثة وكل رسائلها من هذا الجهاز؟ يبقى الصديق في «الأصدقاء».",
+      delForAll: "حذف لدى الجميع", delForAllQ: "حذف هذه الرسالة لديك ولدى صديقك؟", msgDeleted: "حُذفت هذه الرسالة",
+      onlineNow: "متصل الآن", lastSeen: (x) => `آخر ظهور ${x}`, today: "اليوم", yesterday: "أمس",
+      presTitle: "إظهار حالة الاتصال", presOn: "أصدقاؤك يرون متى تكون متصلاً، وأنت ترى حالتهم",
+      presOff: "مخفية — ولن ترى حالة أصدقائك أيضاً", on: "تشغيل", off: "إيقاف",
     },
     en: {
       app: "Whispers", tagline: "End-to-end encrypted chat. No phone number, no account.",
@@ -85,6 +92,13 @@
       leftNote: "You’re no longer in this group", admin: "Admin", you: "You", notFriend: "Not in your friends",
       leave: "Leave group", leaveQ: "Leave this group? You’ll stop receiving its messages.",
       delChat: "Delete chat", delList: "Delete list", delConvQ: "Delete it and all its messages from this device?",
+      friends: "Friends", noFriends: "No friends yet.", removeFriend: "Remove friend",
+      removeFriendQ: (n) => `Remove ${n} from your friends? Their chat will be deleted from this device and you will no longer receive their messages. You can add them again with their link.`,
+      delChatQ: "Delete this chat and all its messages from this device? The friend stays in “Friends”.",
+      delForAll: "Delete for everyone", delForAllQ: "Delete this message for you and your friend?", msgDeleted: "This message was deleted",
+      onlineNow: "Online now", lastSeen: (x) => `Last seen ${x}`, today: "today", yesterday: "yesterday",
+      presTitle: "Show when I’m online", presOn: "Friends see when you’re online, and you see theirs",
+      presOff: "Hidden — you won’t see your friends’ status either", on: "On", off: "Off",
     },
   };
   let lang = (localStorage.getItem("lang") || (navigator.language || "en").slice(0, 2)) === "ar" ? "ar" : "en";
@@ -136,6 +150,12 @@
   const inFlight = new Set();
   const lastResetAsk = {};
   let online = navigator.onLine;
+  // حالة الاتصال (مثل أندرويد 0.8.2): رمز عشوائي يُرسل مشفّراً للأصدقاء فقط
+  let showPresence = localStorage.getItem("presence") !== "0";
+  let presToken = "";        // 64 hex
+  let presSent = [];         // أصدقاء استلموا رمزنا الحالي
+  const netSeen = {};        // id -> وقت آخر ظهور (ساعة هذا الجهاز)
+  let lastSendAt = 0;
 
   const saveContacts = () => put("contacts", contacts);
   const saveMsgs = () => put("msgs", msgs);
@@ -143,6 +163,7 @@
   const saveRequests = () => put("requests", requests);
   const saveGroups = () => put("groups", { g: groups, l: lists });
   const saveGout = () => put("gout", gout);
+  const savePres = () => put("pres", { t: presToken, s: presSent });
 
   // طابور واحد لكل عمليات التشفير حتى لا تتداخل حالات الـRatchet
   let queue = Promise.resolve();
@@ -338,6 +359,25 @@
         break;
       }
       case "ttl": adoptTtl(id, +inner.s); break;
+      case "del": { // صديقك حذف رسالته لدى الجميع
+        const mid = String(inner.id || "");
+        if (!mid || mid.length > 64) return;
+        await markDeleted(id, mid, null);
+        await sendInner(id, { k: "dack", id: "del:" + mid });
+        break;
+      }
+      case "dack": await onGroupAck(id, String(inner.id || "")); break;
+      case "pres": { // رمز حالة الاتصال («» = أخفى حالته)
+        const pp = String(inner.p || "");
+        if (pp && !/^[0-9a-f]{64}$/.test(pp)) return;
+        const c = contacts[id];
+        if ((c.pres || "") !== pp) {
+          c.pres = pp || null; await saveContacts();
+          presSent = presSent.filter((x) => x !== id); await savePres(); // ربما لم يستلم رمزنا
+        }
+        delete netSeen[id];
+        break;
+      }
       case "ack": {
         const x = msgs.find((y) => y.id === inner.id);
         if (x && x.st !== "D") { x.st = "D"; await saveMsgs(); }
@@ -365,7 +405,7 @@
 
   // ---------- الإرسال ----------
   async function transmit(x) {
-    if (x.st !== "P" || inFlight.has(x.id) || !contacts[x.peer]) return; // الجروبات عبر flushGroupOut
+    if (x.st !== "P" || x.deleted || inFlight.has(x.id) || !contacts[x.peer]) return; // الجروبات عبر flushGroupOut
     const id = x.peer, ttl = contacts[id].ttl || 0;
     let inners;
     if (x.kind === "TEXT") inners = [{ k: "text", id: x.id, body: x.body, ts: x.ts, ttl }];
@@ -400,6 +440,87 @@
     for (const id of Object.keys(contacts)) if (contacts[id].intro) await sendIntro(id);
     for (const x of msgs.filter((y) => y.out && y.st === "P")) await transmit(x);
     await flushGroupOut();
+    await sharePresence();
+  }
+
+  // ---------- حذف لدى الجميع (مطابق لأندرويد 0.8.2) ----------
+  const canDeleteForAll = (x) => x.out && !x.deleted &&
+    (!!contacts[x.peer] || (x.peer.startsWith("G:") && groups[x.peer] && !groups[x.peer].left));
+  async function deleteForAll(mid) {
+    const x = msgs.find((y) => y.id === mid);
+    if (!x || !canDeleteForAll(x)) return;
+    if (x.kind !== "TEXT") await delKey("m:" + x.id);
+    Object.assign(x, { body: "", kind: "TEXT", dur: 0, deleted: true });
+    gout = gout.filter((o) => o.m !== mid); // ما لم يخرج بعد لا يخرج أبداً
+    await saveMsgs();
+    let to, payload;
+    if (x.peer.startsWith("G:")) {
+      to = groups[x.peer].members.map((y) => y.id).filter((i) => i !== me.id);
+      payload = { k: "gdel", g: x.peer.slice(2), id: mid };
+    } else { to = [x.peer]; payload = { k: "del", id: mid }; }
+    if (to.length) await queueOut("del:" + mid, to, JSON.stringify(payload)); else await saveGout();
+  }
+  async function markDeleted(conv, mid, sender) {
+    const x = msgs.find((y) => y.id === mid && y.peer === conv && !y.out && (sender == null || y.from === sender));
+    if (!x) return;
+    if (x.kind !== "TEXT") await delKey("m:" + x.id);
+    Object.assign(x, { body: "", kind: "TEXT", dur: 0, deleted: true });
+    await saveMsgs();
+  }
+
+  // ---------- حالة الاتصال ----------
+  async function sharePresence() {
+    if (!me) return;
+    const p = showPresence ? presToken : "";
+    let changed = false;
+    for (const id of Object.keys(contacts)) {
+      if (presSent.includes(id) || contacts[id].intro) continue;
+      if (await sendInner(id, { k: "pres", p })) { presSent.push(id); changed = true; }
+    }
+    if (changed) await savePres();
+  }
+  let hbTimer = 0;
+  function heartbeat() {
+    clearTimeout(hbTimer);
+    if (!me || !showPresence || document.visibilityState !== "visible") return;
+    post("/v1/here", { p: presToken });
+    hbTimer = setTimeout(heartbeat, 120000);
+  }
+  async function refreshSeen(id) {
+    const c = contacts[id];
+    if (!c || !c.pres || !showPresence) return;
+    const r = await post("/v1/seen", { ps: [c.pres] });
+    if (r && r.seen && r.now && r.seen[c.pres]) netSeen[id] = Date.now() - Math.max(0, r.now - r.seen[c.pres]);
+    showPresenceLine(id);
+  }
+  function presenceText(id) {
+    const c = contacts[id], at = netSeen[id];
+    if (!c || !c.pres || !showPresence || !at) return "";
+    if (Date.now() - at < 150000) return t.onlineNow;
+    const d = new Date(at), today = new Date(); today.setHours(0, 0, 0, 0);
+    const when = at >= +today ? t.today + " " + fmtTime(at) : at >= +today - 86400000 ? t.yesterday + " " + fmtTime(at)
+      : d.toLocaleDateString(lang, { day: "2-digit", month: "2-digit" }) + " " + fmtTime(at);
+    return t.lastSeen(when);
+  }
+  function showPresenceLine(id) {
+    const e = document.querySelector(".chat .pres-line");
+    if (!e || !(view.name === "chat" && view.id === id)) return;
+    const txt = presenceText(id);
+    e.textContent = txt; e.hidden = !txt;
+  }
+  let seenTimer = 0;
+  function seenLoop() {
+    clearTimeout(seenTimer);
+    if (view.name !== "chat" || !contacts[view.id] || document.visibilityState !== "visible") return;
+    const id = view.id;
+    refreshSeen(id).finally(() => { seenTimer = setTimeout(seenLoop, 30000); });
+  }
+  async function setPresence(on) {
+    showPresence = on;
+    localStorage.setItem("presence", on ? "1" : "0");
+    presSent = []; await savePres();
+    for (const k of Object.keys(netSeen)) delete netSeen[k];
+    flushSoon(); heartbeat();
   }
   let flushTimer = 0;
   function flushSoon() { clearTimeout(flushTimer); flushTimer = setTimeout(() => run(async () => { await flushOnline(); refresh(); }), 50); }
@@ -480,7 +601,7 @@
     const g = groups[gid]; if (!g || g.left) return;
     const x = { id: crypto.randomUUID(), peer: gid, out: true, body, ts: Date.now(), st: "P", kind, dur: dur || 0, exp: 0, from: me.id };
     if (bytes) await put("m:" + x.id, bytes);
-    msgs.push(x); await saveMsgs();
+    msgs.push(x); await saveMsgs(); sentNow();
     const to = g.members.map((y) => y.id).filter((i) => i !== me.id);
     if (!to.length) { x.st = "D"; await saveMsgs(); return; }
     await queueOut(x.id, to);
@@ -537,7 +658,7 @@
     gout = gout.filter((o) => !(o.m === id && o.to === from));
     if (gout.length === n) return;
     await saveGout();
-    if (!id.startsWith("info:") && !id.startsWith("leave:") && !gout.some((o) => o.m === id)) {
+    if (!id.startsWith("info:") && !id.startsWith("leave:") && !id.startsWith("del:") && !gout.some((o) => o.m === id)) {
       const x = msgs.find((y) => y.id === id); if (x && x.st !== "D") { x.st = "D"; await saveMsgs(); }
     }
   }
@@ -583,6 +704,13 @@
         break;
       }
       case "ack": await onGroupAck(from, String(inner.id || "")); break;
+      case "gdel": { // عضو حذف رسالته لدى الجميع
+        const mid = String(inner.id || "");
+        if (!mid || mid.length > 64) return;
+        await groupAck(from, gh, "del:" + mid);
+        if (g) await markDeleted(gid, mid, from);
+        break;
+      }
       case "text": case "media": case "chunk": {
         if (!g || g.left || !g.members.some((x) => x.id === from)) return;
         const id = String(inner.id || ""); if (!id || id.length > 64) return;
@@ -643,10 +771,12 @@
       }
     } finally { polling = false; }
   }
+  // أسرع والمحادثة مفتوحة أو خلال دقيقة بعد الإرسال (مثل أندرويد 0.8.2)
+  const pollGap = () => (view.name === "chat" || Date.now() - lastSendAt < 60000 ? 2500 : 6000);
   function schedulePoll(delay) {
     clearTimeout(pollTimer);
     if (document.visibilityState !== "visible") return;
-    pollTimer = setTimeout(() => run(async () => { await pollOnce(); sweep(); refresh(); schedulePoll(6000); }), delay);
+    pollTimer = setTimeout(() => run(async () => { await pollOnce(); sweep(); refresh(); schedulePoll(pollGap()); }), delay);
   }
 
   // ---------- عمليات المستخدم ----------
@@ -658,6 +788,11 @@
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
   }
 
+  async function ensurePresToken() {
+    if (presToken) return;
+    presToken = hex(H.rand(32)); presSent = []; await savePres();
+  }
+
   async function myLink() {
     return H.LINK_BASE + H.encodeCard(me.name, me.pub, await myIntroBox());
   }
@@ -665,7 +800,7 @@
   async function addCard(card) {
     const id = await H.fingerprint(card.pub);
     if (id === me.id) return toast(t.self);
-    if (contacts[id]) { openChat(id); return toast(t.exists); }
+    if (contacts[id]) { if (contacts[id].hidden) { contacts[id].hidden = false; await saveContacts(); } openChat(id); return toast(t.exists); }
     contacts[id] = { id, name: card.name, pub: b64(card.pub), intro: card.intro, ttl: 0, read: Date.now(), byLink: true };
     requests = requests.filter((r) => r.id !== id);
     await saveContacts(); await saveRequests();
@@ -688,7 +823,7 @@
     if (id.startsWith("G:")) return sendGroupMessage(id, body, "TEXT", null, 0);
     const ttl = contacts[id].ttl || 0;
     msgs.push({ id: crypto.randomUUID(), peer: id, out: true, body, ts: Date.now(), st: "P", kind: "TEXT", dur: 0, exp: expiryFor(ttl) });
-    await saveMsgs(); flushSoon();
+    await saveMsgs(); flushSoon(); sentNow();
   }
 
   async function sendMedia(id, kind, bytes, dur) {
@@ -698,19 +833,36 @@
     const ttl = contacts[id].ttl || 0;
     const x = { id: crypto.randomUUID(), peer: id, out: true, body: "", ts: Date.now(), st: "P", kind, dur: dur || 0, exp: expiryFor(ttl) };
     await put("m:" + x.id, bytes);
-    msgs.push(x); await saveMsgs(); flushSoon();
+    msgs.push(x); await saveMsgs(); flushSoon(); sentNow();
   }
+  function sentNow() { lastSendAt = Date.now(); schedulePoll(2500); }
 
   async function setTtl(id, s) {
     contacts[id].ttl = s; await saveContacts();
     await sendInner(id, { k: "ttl", s });
   }
 
-  async function deleteContact(id) {
+  // إزالة صديق نهائياً (مثل أندرويد 0.9.0): إن كان معنا في جروب تبقى قناة الجروب
+  async function removeFriend(id) {
+    if (!contacts[id]) return;
+    const inGroup = Object.values(groups).some((g) => !g.left && g.members.some((x) => x.id === id));
     for (const x of msgs.filter((y) => y.peer === id)) if (x.kind !== "TEXT") await delKey("m:" + x.id);
     msgs = msgs.filter((y) => y.peer !== id);
-    delete contacts[id]; delete ratchets[id]; delete meta[id]; delete statics[id];
-    await saveMsgs(); await saveContacts(); await saveRatchets();
+    delete contacts[id];
+    for (const l of Object.values(lists)) if (l.members.includes(id)) lists[l.id] = { ...l, members: l.members.filter((x) => x !== id) };
+    if (!inGroup) {
+      gout = gout.filter((o) => o.to !== id); await saveGout();
+      delete ratchets[id]; delete meta[id]; delete statics[id];
+    }
+    presSent = presSent.filter((x) => x !== id); delete netSeen[id];
+    await saveMsgs(); await saveContacts(); await saveRatchets(); await saveGroups(); await savePres();
+  }
+  // حذف المحادثة فقط: الصديق يبقى في «الأصدقاء» وتعود المحادثة مع أول رسالة
+  async function deleteChat(id) {
+    for (const x of msgs.filter((y) => y.peer === id)) if (x.kind !== "TEXT") await delKey("m:" + x.id);
+    msgs = msgs.filter((y) => y.peer !== id);
+    if (contacts[id]) contacts[id].hidden = true;
+    await saveMsgs(); await saveContacts();
   }
 
   function sweep() {
@@ -806,8 +958,8 @@
 
   // تحديث خفيف: لا نعيد بناء الشاشة (حتى لا تُغلق لوحة المفاتيح) إلا إذا تغيّر شيء
   let lastSig = "";
-  const sig = () => [view.name, view.id, online, msgs.length, msgs.map((x) => x.st).join(""), requests.length,
-    Object.values(contacts).map((c) => c.id + c.ttl + c.name).join(),
+  const sig = () => [view.name, view.id, online, msgs.length, msgs.map((x) => x.st + (x.deleted ? "x" : "")).join(""), requests.length,
+    Object.values(contacts).map((c) => c.id + c.ttl + c.name + (c.hidden ? "h" : "") + (c.pres ? "p" : "")).join(),
     Object.values(groups).map((g) => g.id + g.v + g.left + g.name).join(), Object.values(lists).map((l) => l.id + l.name + l.members.length).join()].join("|");
   function refresh(bottom) {
     const s = sig();
@@ -828,7 +980,7 @@
     render();
   }
 
-  function openChat(id) { view = { name: "chat", id }; render(true); }
+  function openChat(id) { view = { name: "chat", id }; render(true); seenLoop(); schedulePoll(300); }
 
   function isIos() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); }
   const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -855,7 +1007,7 @@
 
   function onboarding() {
     const input = el("input", { id: "name", maxlength: 30, placeholder: t.yourName, autocomplete: "off" });
-    const go = async () => { if (!input.value.trim()) return input.focus(); await createAccount(input.value); render(); processPending(); schedulePoll(100); };
+    const go = async () => { if (!input.value.trim()) return input.focus(); await createAccount(input.value); await ensurePresToken(); render(); processPending(); schedulePoll(100); heartbeat(); };
     input.addEventListener("keydown", (e) => e.key === "Enter" && go());
     return el("div", { class: "onb" },
       el("img", { src: "icon-192.png", class: "logo", alt: "" }),
@@ -866,7 +1018,7 @@
   }
 
   function home() {
-    const ids = [...Object.keys(contacts), ...Object.keys(groups), ...Object.keys(lists)].sort((a, b) => lastTs(b) - lastTs(a));
+    const ids = [...Object.keys(contacts).filter(showInChats), ...Object.keys(groups), ...Object.keys(lists)].sort((a, b) => lastTs(b) - lastTs(a));
     return el("div", { class: "screen" },
       el("header", {}, el("h2", {}, t.app),
         el("button", { class: "icon", "aria-label": t.settings, onclick: () => { view = { name: "settings" }; render(); } }, "⚙︎")),
@@ -877,7 +1029,8 @@
         el("button", { class: "ghost", onclick: showAddLink }, t.addLink)),
       el("div", { class: "actions small-actions" },
         el("button", { class: "text", onclick: () => { view = { name: "pick", kind: "G" }; render(); } }, "👥 " + t.newGroup),
-        el("button", { class: "text", onclick: () => { view = { name: "pick", kind: "L" }; render(); } }, "📢 " + t.newList)),
+        el("button", { class: "text", onclick: () => { view = { name: "pick", kind: "L" }; render(); } }, "📢 " + t.newList),
+        el("button", { class: "text", onclick: friendsDialog }, "👤 " + t.friends)),
       requests.map((r) => el("div", { class: "card req" },
         el("b", {}, t.reqTitle(r.name)), el("p", { class: "muted" }, t.reqSub),
         el("div", { class: "row" },
@@ -892,6 +1045,22 @@
             el("div", { class: "muted ellip" }, last ? who + (last.kind === "IMAGE" ? "📷 " + t.photo : last.kind === "VOICE" ? "🎤 " + t.voice : last.body) : "")),
           u ? el("span", { class: "badge" }, String(u)) : last ? el("span", { class: "muted small" }, fmtTime(last.ts)) : null);
       })) : el("p", { class: "empty muted" }, t.noChats));
+  }
+  const showInChats = (id) => !contacts[id].hidden || msgs.some((x) => x.peer === id);
+  const shortId = (id) => (id.slice(0, 4) + " " + id.slice(4, 8)).toUpperCase();
+  function confirmRemove(id) {
+    const c = contacts[id]; if (!c) return;
+    dialog(null, el("p", {}, t.removeFriendQ(c.name)), [[t.cancel], [t.removeFriend, () => run(async () => { await removeFriend(id); view = { name: "home" }; render(); }), "danger"]]);
+  }
+  function friendsDialog() {
+    const fs = Object.values(contacts).sort((a, b) => a.name.localeCompare(b.name));
+    const body = fs.length ? el("ul", { class: "list friends" }, fs.map((c) => el("li", {},
+        el("span", { class: "avatar sm" }, initial(c.name)),
+        el("div", { class: "grow", onclick: (e) => { e.target.closest(".dlg-bg").remove(); openChat(c.id); } },
+          el("b", { class: "ellip" }, c.name), el("div", { class: "muted small mono" }, shortId(c.id))),
+        el("button", { class: "icon", "aria-label": t.removeFriend, onclick: (e) => { e.target.closest(".dlg-bg").remove(); confirmRemove(c.id); } }, "🗑"))))
+      : el("p", { class: "muted" }, t.noFriends);
+    dialog(t.friends, body, [[t.close]]);
   }
   const chatList = (id) => msgs.filter((x) => x.peer === id).sort((a, b) => a.ts - b.ts);
   const lastTs = (id) => { const l = msgs.filter((x) => x.peer === id).pop(); return l ? l.ts : 0; };
@@ -940,9 +1109,13 @@
     const openInfo = () => { view = { name: "ginfo", id }; render(); };
     const header = c ? el("header", {}, back,
         el("span", { class: "avatar sm" }, initial(c.name)),
-        el("div", { class: "grow" }, el("b", {}, c.name), c.byLink ? el("div", { class: "muted small" }, t.unverified) : null),
+        el("div", { class: "grow" }, el("b", {}, c.name),
+          el("div", { class: "muted small pres-line", hidden: !presenceText(id) }, presenceText(id)),
+          c.byLink ? el("div", { class: "muted small" }, t.unverified + " · " + shortId(id)) : null),
         el("button", { class: "icon" + (c.ttl ? " on" : ""), "aria-label": t.ttl, onclick: () => ttlDialog(id) }, "⏱"),
-        el("button", { class: "icon", "aria-label": t.delContact, onclick: () => dialog(null, el("p", {}, t.delContactQ), [[t.cancel], [t.del, () => run(async () => { await deleteContact(id); view = { name: "home" }; render(); }), "danger"]]) }, "🗑"))
+        el("button", { class: "icon", "aria-label": t.delChat, onclick: () => dialog(null, el("p", {}, t.delChatQ), [[t.cancel],
+          [t.removeFriend, () => confirmRemove(id)],
+          [t.delChat, () => run(async () => { await deleteChat(id); view = { name: "home" }; render(); }), "danger"]]) }, "🗑"))
       : el("header", {}, back,
         el("span", { class: "avatar sm", onclick: openInfo }, g ? "👥" : "📢"),
         el("div", { class: "grow", onclick: openInfo }, el("b", { class: "ellip" }, convName(id)),
@@ -1020,21 +1193,27 @@
         : el("button", { class: "danger block", onclick: () => dialog(null, el("p", {}, t.delConvQ), [[t.cancel], [t.del, () => run(() => deleteConversation(id)), "danger"]]) }, g ? t.delChat : t.delList));
   }
 
+  function askDeleteForAll(x) {
+    dialog(null, el("p", {}, t.delForAllQ), [[t.cancel], [t.delForAll, () => run(async () => { await deleteForAll(x.id); refresh(); }), "danger"]]);
+  }
   function bubble(x) {
-    const status = x.out ? (x.st === "D" ? "✓✓" : x.st === "S" ? "✓" : "🕓") : "";
+    const status = x.out && !x.deleted ? (x.st === "D" ? "✓✓" : x.st === "S" ? "✓" : "🕓") : "";
+    const canDel = canDeleteForAll(x);
     let content;
-    if (x.kind === "TEXT") content = el("div", { class: "txt", dir: "auto" }, x.body);
+    if (x.deleted) content = el("div", { class: "txt deleted" }, "🚫 " + t.msgDeleted);
+    else if (x.kind === "TEXT") content = el("div", { class: "txt", dir: "auto" }, x.body);
     else {
       const holder = el("div", { class: "media" });
       mediaUrl(x).then((u) => {
         if (!u) return;
-        if (x.kind === "IMAGE") holder.append(el("img", { src: u, alt: t.photo, onclick: () => dialog(null, el("img", { src: u, class: "full" }), [[t.close]]) }));
-        else holder.append(el("audio", { src: u, controls: true, preload: "metadata" }));
+        if (x.kind === "IMAGE") holder.append(el("img", { src: u, alt: t.photo, onclick: (e) => { e.stopPropagation();
+          dialog(null, el("img", { src: u, class: "full" }), canDel ? [[t.delForAll, () => askDeleteForAll(x), "text danger-text"], [t.close]] : [[t.close]]); } }));
+        else holder.append(el("audio", { src: u, controls: true, preload: "metadata", onclick: (e) => e.stopPropagation() }));
       });
       content = holder;
     }
     const sender = x.peer && x.peer.startsWith("G:") && !x.out ? el("div", { class: "who" }, memberName(x.peer, x.from)) : null;
-    return el("div", { class: "b " + (x.out ? "out" : "in") }, sender, content,
+    return el("div", { class: "b " + (x.out ? "out" : "in") + (canDel ? " tappable" : ""), onclick: canDel ? () => askDeleteForAll(x) : null }, sender, content,
       el("div", { class: "meta" }, (x.exp ? "⏱ " : "") + fmtTime(x.ts) + " " + status));
   }
 
@@ -1054,6 +1233,8 @@
       el("div", { class: "card" },
         el("div", { class: "kv" }, el("span", { class: "muted" }, t.name), el("b", {}, me.name)),
         el("div", { class: "kv" }, el("span", { class: "muted" }, t.myId), el("code", {}, me.id)),
+        el("div", { class: "kv" }, el("div", {}, el("div", {}, t.presTitle), el("div", { class: "muted small" }, showPresence ? t.presOn : t.presOff)),
+          el("button", { class: (showPresence ? "primary" : "ghost") + " small", onclick: () => run(async () => { await setPresence(!showPresence); render(); }) }, showPresence ? t.on : t.off)),
         el("div", { class: "kv" }, el("span", { class: "muted" }, t.lang),
           el("button", { class: "ghost small", onclick: () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("lang", lang); applyLang(); render(); } }, lang === "ar" ? "English" : "العربية"))),
       el("div", { class: "card" }, el("p", {}, t.about), el("p", { class: "pre muted" }, t.notes),
@@ -1097,16 +1278,19 @@
       const gl = (await get("groups")) || {};
       groups = gl.g || {}; lists = gl.l || {};
       gout = (await get("gout")) || [];
+      const pr = (await get("pres")) || {};
+      presToken = /^[0-9a-f]{64}$/.test(pr.t || "") ? pr.t : "";
+      presSent = Array.isArray(pr.s) ? pr.s : [];
       sweep();
     }
     render();
     processPending();
     window.addEventListener("hashchange", handleHash);
-    document.addEventListener("visibilitychange", () => schedulePoll(100));
+    document.addEventListener("visibilitychange", () => { schedulePoll(100); heartbeat(); seenLoop(); });
     window.addEventListener("online", () => { online = true; render(); schedulePoll(100); });
     window.addEventListener("offline", () => { online = false; render(); });
     setInterval(() => { sweep(); }, 30000);
-    if (me) { flushSoon(); schedulePoll(100); }
+    if (me) { await ensurePresToken(); flushSoon(); schedulePoll(100); heartbeat(); }
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   }
   boot();

@@ -87,7 +87,8 @@ input:focus, textarea:focus { border-color:var(--accent); }
 .toast { position:fixed; left:50%; bottom:calc(90px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:12px; font-size:14px; z-index:20; max-width:90%; text-align:center; }
 a { color:var(--accent); }
 .small-actions { padding-top:0; }
-.small-actions .text { flex:1; font-size:14px; }
+.small-actions { gap:4px; padding-inline:8px; }
+.small-actions .text { flex:1 1 auto; font-size:14px; white-space:nowrap; padding-inline:4px; }
 .block { display:block; width:calc(100% - 32px); margin:8px 16px; padding:13px; }
 .primary.block:disabled { opacity:.45; }
 .picker li { gap:10px; }
@@ -95,6 +96,11 @@ a { color:var(--accent); }
 .card input { margin-bottom:8px; }
 .center { text-align:center; }
 .avatar.big { width:64px; height:64px; font-size:30px; margin:0 auto 6px; }
+.b.tappable { cursor:pointer; }
+.txt.deleted { font-style:italic; opacity:.7; }
+.mono { font-family:ui-monospace,Menlo,Consolas,monospace; direction:ltr; text-align:start; }
+.danger-text { color:#c0392b; }
+.list.friends { margin:0; padding:0; }
 .tag { background:var(--accent2); color:var(--accent); border-radius:8px; padding:2px 8px; font-size:12px; font-weight:700; }
 .who { font-size:12px; color:var(--accent); font-weight:700; margin-bottom:2px; }
 .composer.center { justify-content:center; padding:16px; }
