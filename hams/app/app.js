@@ -51,6 +51,7 @@
       removeFriendQ: (n) => `إزالة ${n} من أصدقائك؟ ستُحذف محادثته من هذا الجهاز ولن تصلك رسائله. يمكنك إضافته من جديد برابطه.`,
       delChatQ: "حذف هذه المحادثة وكل رسائلها من هذا الجهاز؟ يبقى الصديق في «الأصدقاء».",
       delForAll: "حذف لدى الجميع", delForAllQ: "حذف هذه الرسالة لديك ولدى صديقك؟", msgDeleted: "حُذفت هذه الرسالة",
+      reply: "رد", edit: "تعديل", edited: "معدّلة", editingMsg: "تعديل الرسالة", voiceShort: "🎤 رسالة صوتية", msgActions: "الرسالة",
       onlineNow: "متصل الآن", lastSeen: (x) => `آخر ظهور ${x}`, today: "اليوم", yesterday: "أمس",
       presTitle: "إظهار حالة الاتصال", presOn: "أصدقاؤك يرون متى تكون متصلاً، وأنت ترى حالتهم",
       presOff: "مخفية — ولن ترى حالة أصدقائك أيضاً", on: "تشغيل", off: "إيقاف",
@@ -96,6 +97,7 @@
       removeFriendQ: (n) => `Remove ${n} from your friends? Their chat will be deleted from this device and you will no longer receive their messages. You can add them again with their link.`,
       delChatQ: "Delete this chat and all its messages from this device? The friend stays in “Friends”.",
       delForAll: "Delete for everyone", delForAllQ: "Delete this message for you and your friend?", msgDeleted: "This message was deleted",
+      reply: "Reply", edit: "Edit", edited: "edited", editingMsg: "Edit message", voiceShort: "🎤 Voice message", msgActions: "Message",
       onlineNow: "Online now", lastSeen: (x) => `Last seen ${x}`, today: "today", yesterday: "yesterday",
       presTitle: "Show when I’m online", presOn: "Friends see when you’re online, and you see theirs",
       presOff: "Hidden — you won’t see your friends’ status either", on: "On", off: "Off",
@@ -328,7 +330,7 @@
         adoptTtl(id, ttl);
         if (!msgs.some((x) => x.id === inner.id)) {
           msgs.push({ id: String(inner.id), peer: id, out: false, body: String(inner.body || "").slice(0, MAX_TEXT),
-            ts: +inner.ts || Date.now(), st: "R", kind: "TEXT", dur: 0, exp: expiryFor(Math.max(0, ttl)) });
+            ts: +inner.ts || Date.now(), st: "R", kind: "TEXT", dur: 0, exp: expiryFor(Math.max(0, ttl)), re: readRe(inner.re) });
           await saveMsgs(); notify(id);
         }
         await sendInner(id, { k: "ack", id: inner.id });
@@ -364,6 +366,13 @@
         if (!mid || mid.length > 64) return;
         await markDeleted(id, mid, null);
         await sendInner(id, { k: "dack", id: "del:" + mid });
+        break;
+      }
+      case "edit": { // صديقك عدّل رسالته
+        const mid = String(inner.id || "");
+        if (!mid || mid.length > 64) return;
+        await markEdited(id, mid, null, String(inner.body || "").trim());
+        await sendInner(id, { k: "dack", id: "edit:" + mid });
         break;
       }
       case "dack": await onGroupAck(id, String(inner.id || "")); break;
@@ -408,7 +417,7 @@
     if (x.st !== "P" || x.deleted || inFlight.has(x.id) || !contacts[x.peer]) return; // الجروبات عبر flushGroupOut
     const id = x.peer, ttl = contacts[id].ttl || 0;
     let inners;
-    if (x.kind === "TEXT") inners = [{ k: "text", id: x.id, body: x.body, ts: x.ts, ttl }];
+    if (x.kind === "TEXT") inners = [{ k: "text", id: x.id, body: x.body, ts: x.ts, ttl, ...(x.re ? { re: x.re } : {}) }];
     else {
       const bytes = await get("m:" + x.id);
       if (!bytes) return;
@@ -451,7 +460,7 @@
     if (!x || !canDeleteForAll(x)) return;
     if (x.kind !== "TEXT") await delKey("m:" + x.id);
     Object.assign(x, { body: "", kind: "TEXT", dur: 0, deleted: true });
-    gout = gout.filter((o) => o.m !== mid); // ما لم يخرج بعد لا يخرج أبداً
+    gout = gout.filter((o) => o.m !== mid && o.m !== "edit:" + mid); // ما لم يخرج بعد لا يخرج أبداً
     await saveMsgs();
     let to, payload;
     if (x.peer.startsWith("G:")) {
@@ -459,6 +468,38 @@
       payload = { k: "gdel", g: x.peer.slice(2), id: mid };
     } else { to = [x.peer]; payload = { k: "del", id: mid }; }
     if (to.length) await queueOut("del:" + mid, to, JSON.stringify(payload)); else await saveGout();
+  }
+  // ---------- الرد والتعديل (مطابق لأندرويد 0.9.1) ----------
+  const canReply = (x) => !x.deleted && !x.peer.startsWith("L:") && (!!contacts[x.peer] || (groups[x.peer] && !groups[x.peer].left));
+  const canEdit = (x) => x.out && x.kind === "TEXT" && canReply(x);
+  const authorOf = (q) => (q.out ? me.id : q.peer.startsWith("G:") ? q.from : q.peer);
+  const quoteOf = (q) => (q ? { i: q.id, f: authorOf(q), k: q.kind, t: q.kind === "TEXT" ? q.body.slice(0, 160) : "" } : null);
+  function readRe(re) {
+    if (!re || typeof re !== "object") return null;
+    const i = String(re.i || ""); if (!i || i.length > 64) return null;
+    const k = ["TEXT", "IMAGE", "VOICE"].includes(re.k) ? re.k : "TEXT";
+    return { i, f: String(re.f || "").slice(0, 64), k, t: String(re.t || "").slice(0, 160) };
+  }
+  async function editMessage(mid, text) {
+    const body = text.trim().slice(0, MAX_TEXT);
+    const x = msgs.find((y) => y.id === mid);
+    if (!x || !body || !canEdit(x) || x.body === body) return;
+    const notOut = x.st === "P" && !x.peer.startsWith("G:") && !inFlight.has(x.id);
+    x.body = body; if (!notOut) x.ed = (x.ed || 0) + 1;
+    await saveMsgs();
+    if (notOut) return flushSoon(); // لم تخرج بعد: تخرج بنصها الجديد
+    let to, payload;
+    if (x.peer.startsWith("G:")) {
+      to = groups[x.peer].members.map((y) => y.id).filter((i) => i !== me.id);
+      payload = { k: "gedit", g: x.peer.slice(2), id: mid, body };
+    } else { to = [x.peer]; payload = { k: "edit", id: mid, body }; }
+    if (to.length) await queueOut("edit:" + mid, to, JSON.stringify(payload));
+  }
+  async function markEdited(conv, mid, sender, body) {
+    const x = msgs.find((y) => y.id === mid && y.peer === conv && !y.out && (sender == null || y.from === sender));
+    if (!x || x.deleted || x.kind !== "TEXT" || !body) return;
+    x.body = body.slice(0, MAX_TEXT); x.ed = (x.ed || 0) + 1;
+    await saveMsgs();
   }
   async function markDeleted(conv, mid, sender) {
     const x = msgs.find((y) => y.id === mid && y.peer === conv && !y.out && (sender == null || y.from === sender));
@@ -597,9 +638,9 @@
     if (bytes) await put("m:" + x.id, bytes);
     msgs.push(x); await saveMsgs();
   }
-  async function sendGroupMessage(gid, body, kind, bytes, dur) {
+  async function sendGroupMessage(gid, body, kind, bytes, dur, re) {
     const g = groups[gid]; if (!g || g.left) return;
-    const x = { id: crypto.randomUUID(), peer: gid, out: true, body, ts: Date.now(), st: "P", kind, dur: dur || 0, exp: 0, from: me.id };
+    const x = { id: crypto.randomUUID(), peer: gid, out: true, body, ts: Date.now(), st: "P", kind, dur: dur || 0, exp: 0, from: me.id, ...(re ? { re } : {}) };
     if (bytes) await put("m:" + x.id, bytes);
     msgs.push(x); await saveMsgs(); sentNow();
     const to = g.members.map((y) => y.id).filter((i) => i !== me.id);
@@ -629,7 +670,7 @@
     else {
       const x = msgs.find((y) => y.id === o.m); if (!x) return dropOut(o);
       const gh = x.peer.slice(2);
-      if (x.kind === "TEXT") inners = [{ k: "text", g: gh, id: x.id, body: x.body, ts: x.ts }];
+      if (x.kind === "TEXT") inners = [{ k: "text", g: gh, id: x.id, body: x.body, ts: x.ts, ...(x.re ? { re: x.re } : {}) }];
       else {
         const bytes = await get("m:" + x.id); if (!bytes) return dropOut(o);
         const n = Math.ceil(bytes.length / CHUNK);
@@ -658,7 +699,7 @@
     gout = gout.filter((o) => !(o.m === id && o.to === from));
     if (gout.length === n) return;
     await saveGout();
-    if (!id.startsWith("info:") && !id.startsWith("leave:") && !id.startsWith("del:") && !gout.some((o) => o.m === id)) {
+    if (!id.startsWith("info:") && !id.startsWith("leave:") && !id.startsWith("del:") && !id.startsWith("edit:") && !gout.some((o) => o.m === id)) {
       const x = msgs.find((y) => y.id === id); if (x && x.st !== "D") { x.st = "D"; await saveMsgs(); }
     }
   }
@@ -704,6 +745,13 @@
         break;
       }
       case "ack": await onGroupAck(from, String(inner.id || "")); break;
+      case "gedit": { // عضو عدّل رسالته
+        const mid = String(inner.id || "");
+        if (!mid || mid.length > 64) return;
+        await groupAck(from, gh, "edit:" + mid);
+        if (g) await markEdited(gid, mid, from, String(inner.body || "").trim());
+        break;
+      }
       case "gdel": { // عضو حذف رسالته لدى الجميع
         const mid = String(inner.id || "");
         if (!mid || mid.length > 64) return;
@@ -716,7 +764,7 @@
         const id = String(inner.id || ""); if (!id || id.length > 64) return;
         if (inner.k === "text") {
           if (!msgs.some((x) => x.id === id)) {
-            msgs.push({ id, peer: gid, out: false, body: String(inner.body || "").slice(0, MAX_TEXT), ts: +inner.ts || Date.now(), st: "R", kind: "TEXT", dur: 0, exp: 0, from });
+            msgs.push({ id, peer: gid, out: false, body: String(inner.body || "").slice(0, MAX_TEXT), ts: +inner.ts || Date.now(), st: "R", kind: "TEXT", dur: 0, exp: 0, from, re: readRe(inner.re) });
             await saveMsgs(); notify();
           }
           await groupAck(from, gh, id);
@@ -816,13 +864,14 @@
     openChat(r.id); schedulePoll(200);
   }
 
-  async function sendText(id, text) {
+  async function sendText(id, text, replyId) {
     const body = text.trim().slice(0, MAX_TEXT);
     if (!body) return;
     if (id.startsWith("L:")) return broadcast(id, body, "TEXT", null, 0);
-    if (id.startsWith("G:")) return sendGroupMessage(id, body, "TEXT", null, 0);
+    const re = quoteOf(replyId ? msgs.find((y) => y.id === replyId && y.peer === id && !y.deleted) : null);
+    if (id.startsWith("G:")) return sendGroupMessage(id, body, "TEXT", null, 0, re);
     const ttl = contacts[id].ttl || 0;
-    msgs.push({ id: crypto.randomUUID(), peer: id, out: true, body, ts: Date.now(), st: "P", kind: "TEXT", dur: 0, exp: expiryFor(ttl) });
+    msgs.push({ id: crypto.randomUUID(), peer: id, out: true, body, ts: Date.now(), st: "P", kind: "TEXT", dur: 0, exp: expiryFor(ttl), ...(re ? { re } : {}) });
     await saveMsgs(); flushSoon(); sentNow();
   }
 
@@ -958,7 +1007,7 @@
 
   // تحديث خفيف: لا نعيد بناء الشاشة (حتى لا تُغلق لوحة المفاتيح) إلا إذا تغيّر شيء
   let lastSig = "";
-  const sig = () => [view.name, view.id, online, msgs.length, msgs.map((x) => x.st + (x.deleted ? "x" : "")).join(""), requests.length,
+  const sig = () => [view.name, view.id, online, msgs.length, msgs.map((x) => x.st + (x.deleted ? "x" : "") + (x.ed ? "e" + x.ed : "")).join(""), requests.length,
     Object.values(contacts).map((c) => c.id + c.ttl + c.name + (c.hidden ? "h" : "") + (c.pres ? "p" : "")).join(),
     Object.values(groups).map((g) => g.id + g.v + g.left + g.name).join(), Object.values(lists).map((l) => l.id + l.name + l.members.length).join()].join("|");
   function refresh(bottom) {
@@ -1100,7 +1149,12 @@
     const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 140) + "px"; };
     ta.addEventListener("input", () => { draft[id] = ta.value; grow(); });
     setTimeout(grow, 0);
-    const send = () => { const v = ta.value; if (!v.trim()) return; draft[id] = ""; ta.value = ""; grow(); run(async () => { await sendText(id, v); refresh(true); }); ta.focus(); };
+    const send = () => {
+      const v = ta.value; if (!v.trim()) return;
+      const ed = editing[id], rp = replyTo[id];
+      draft[id] = ""; ta.value = ""; grow(); delete editing[id]; delete replyTo[id];
+      run(async () => { if (ed) await editMessage(ed, v); else await sendText(id, v, rp); render(true); });
+    };
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !isIos() && !/android/i.test(navigator.userAgent)) { e.preventDefault(); send(); } });
     const file = el("input", { type: "file", accept: "image/*", hidden: true });
     file.addEventListener("change", async () => { const f = file.files[0]; if (!f) return; const b = await compressImage(f); run(async () => { await sendMedia(id, "IMAGE", b); refresh(true); }); });
@@ -1121,6 +1175,11 @@
         el("div", { class: "grow", onclick: openInfo }, el("b", { class: "ellip" }, convName(id)),
           el("div", { class: "muted small ellip" }, g ? (g.left ? t.leftNote : g.members.map((x) => x.id === me.id ? t.you : memberName(id, x.id)).join("، ")) : t.recipients(bl.members.length))),
         el("button", { class: "icon", "aria-label": "info", onclick: openInfo }, "ⓘ"));
+    const barMsg = msgs.find((y) => y.id === (editing[id] || replyTo[id]) && !y.deleted);
+    const bar = !barMsg || (g && g.left) ? null : el("div", { class: "replybar" },
+      editing[id] ? el("div", { class: "grow" }, el("b", { class: "small accent" }, t.editingMsg), el("div", { class: "muted small ellip" }, barMsg.body))
+        : quoteEl(id, quoteOf(barMsg), "grow"),
+      el("button", { class: "icon", "aria-label": t.cancel, onclick: () => { if (editing[id]) draft[id] = ""; delete editing[id]; delete replyTo[id]; render(true); } }, "✕"));
     const composer = g && g.left ? el("div", { class: "composer muted center" }, t.leftNote) : el("div", { class: "composer" },
         file,
         el("button", { class: "icon", "aria-label": t.photo, onclick: () => file.click() }, "📷"),
@@ -1131,7 +1190,7 @@
       c ? el("div", { class: "banner soft", hidden: !c.ttl }, c.ttl ? t.ttlBanner(t.ttlNames[c.ttl] || c.ttl + "s") : "")
         : el("div", { class: "banner soft" }, g ? t.groupNote : t.listNote),
       el("div", { class: "msgs" }, list.map(bubble)),
-      composer);
+      bar, composer);
   }
 
   // ---------- إنشاء/تعديل جروب أو قائمة ----------
@@ -1193,6 +1252,23 @@
         : el("button", { class: "danger block", onclick: () => dialog(null, el("p", {}, t.delConvQ), [[t.cancel], [t.del, () => run(() => deleteConversation(id)), "danger"]]) }, g ? t.delChat : t.delList));
   }
 
+  const replyTo = {}, editing = {};
+  function quoteEl(conv, re, cls) {
+    const who = re.f && re.f === me.id ? t.you : conv.startsWith("G:") ? memberName(conv, re.f) : (contacts[re.f] ? contacts[re.f].name : convName(conv));
+    const snip = re.k === "IMAGE" ? "📷 " + t.photo : re.k === "VOICE" ? t.voiceShort : re.t;
+    return el("div", { class: "quote " + (cls || ""), onclick: (e) => { e.stopPropagation();
+      const target = document.querySelector('.msgs [data-mid="' + CSS.escape(re.i) + '"]');
+      if (target) { target.scrollIntoView({ block: "center", behavior: "smooth" }); target.classList.add("flash"); setTimeout(() => target.classList.remove("flash"), 1200); } } },
+      el("b", { class: "ellip" }, who), el("div", { class: "ellip2", dir: "auto" }, snip));
+  }
+  const focusComposer = () => setTimeout(() => { const c = $("#composer"); if (c) { c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }, 30);
+  function msgMenu(x) {
+    const id = x.peer, btns = [[t.cancel]];
+    if (canDeleteForAll(x)) btns.push([t.delForAll, () => askDeleteForAll(x), "danger-text text"]);
+    if (canEdit(x)) btns.push([t.edit, () => { editing[id] = x.id; delete replyTo[id]; draft[id] = x.body; render(true); focusComposer(); }]);
+    if (canReply(x)) btns.push([t.reply, () => { replyTo[id] = x.id; if (editing[id]) draft[id] = ""; delete editing[id]; render(true); focusComposer(); }, "primary"]);
+    dialog(t.msgActions, el("p", { class: "muted small ellip" }, x.kind === "TEXT" ? x.body : x.kind === "IMAGE" ? "📷 " + t.photo : t.voiceShort), btns);
+  }
   function askDeleteForAll(x) {
     dialog(null, el("p", {}, t.delForAllQ), [[t.cancel], [t.delForAll, () => run(async () => { await deleteForAll(x.id); refresh(); }), "danger"]]);
   }
@@ -1201,7 +1277,7 @@
     const canDel = canDeleteForAll(x);
     let content;
     if (x.deleted) content = el("div", { class: "txt deleted" }, "🚫 " + t.msgDeleted);
-    else if (x.kind === "TEXT") content = el("div", { class: "txt", dir: "auto" }, x.body);
+    else if (x.kind === "TEXT") content = el("div", {}, x.re ? quoteEl(x.peer, x.re) : null, el("div", { class: "txt", dir: "auto" }, x.body));
     else {
       const holder = el("div", { class: "media" });
       mediaUrl(x).then((u) => {
@@ -1213,8 +1289,9 @@
       content = holder;
     }
     const sender = x.peer && x.peer.startsWith("G:") && !x.out ? el("div", { class: "who" }, memberName(x.peer, x.from)) : null;
-    return el("div", { class: "b " + (x.out ? "out" : "in") + (canDel ? " tappable" : ""), onclick: canDel ? () => askDeleteForAll(x) : null }, sender, content,
-      el("div", { class: "meta" }, (x.exp ? "⏱ " : "") + fmtTime(x.ts) + " " + status));
+    const tap = canDel || canReply(x);
+    return el("div", { class: "b " + (x.out ? "out" : "in") + (tap ? " tappable" : ""), "data-mid": x.id, onclick: tap ? () => msgMenu(x) : null }, sender, content,
+      el("div", { class: "meta" }, (x.ed && !x.deleted ? t.edited + " · " : "") + (x.exp ? "⏱ " : "") + fmtTime(x.ts) + " " + status));
   }
 
   function ttlDialog(id) {

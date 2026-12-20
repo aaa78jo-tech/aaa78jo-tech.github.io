@@ -97,6 +97,15 @@ a { color:var(--accent); }
 .center { text-align:center; }
 .avatar.big { width:64px; height:64px; font-size:30px; margin:0 auto 6px; }
 .b.tappable { cursor:pointer; }
+.quote { display:block; border-inline-start:4px solid var(--accent); background:var(--accent2); border-radius:10px; padding:4px 8px; margin:2px 0 4px; font-size:13px; cursor:pointer; min-width:120px; }
+.quote b { display:block; color:var(--accent); font-size:12px; }
+.b.out .quote { background:rgba(0,0,0,.06); }
+.ellip2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.replybar { display:flex; align-items:center; gap:8px; padding:8px 8px 0 12px; background:var(--card); }
+.replybar .quote { margin:0; }
+.replybar .grow { min-width:0; }
+.accent { color:var(--accent); }
+.b.flash { outline:2px solid var(--accent); outline-offset:2px; }
 .txt.deleted { font-style:italic; opacity:.7; }
 .mono { font-family:ui-monospace,Menlo,Consolas,monospace; direction:ltr; text-align:start; }
 .danger-text { color:#c0392b; }
