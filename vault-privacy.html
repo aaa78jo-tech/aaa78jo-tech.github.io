@@ -28,12 +28,13 @@
 
 <section id="ar">
   <h1>سياسة الخصوصية لتطبيق «حافظة الأسرار»</h1>
-  <p class="muted">آخر تحديث: 30 نوفمبر 2026 · الناشر: JoTech Apps · com.aaa78jotech.vault</p>
+  <p class="muted">آخر تحديث: 20 ديسمبر 2026 · الناشر: JoTech Apps · com.aaa78jotech.vault</p>
 
   <p>«حافظة الأسرار» تطبيق يخفي صورك وفيديوهاتك وملفاتك بتشفيرها على هاتفك، ويمكن اختياريًا أن يظهر كآلة حاسبة تعمل فعلاً. التطبيق لا يتصل بالإنترنت ولا يطلب إذن الإنترنت.</p>
 
   <h2>البيانات التي نجمعها</h2>
   <p><strong>لا شيء.</strong> لا نجمع أي بيانات شخصية، ولا نرسل أي معلومات إلى أي سيرفر أو طرف ثالث. لا توجد حسابات ولا إعلانات ولا أدوات تحليل أو تتبّع.</p>
+  <p>يقرأ التطبيق بعض البيانات <strong>على هاتفك فقط</strong> لتعمل ميزاته، ولا تصل إلينا: الصور والفيديو والملفات التي تختارها، والكاميرا إن فعّلت «صورة المتطفّل»، وقائمة التطبيقات المثبّتة والتطبيق المفتوح على الشاشة إن استعملت «قفل التطبيقات». التفاصيل بالأسفل.</p>
 
   <h2>أين تُحفظ ملفاتك</h2>
   <ul>
@@ -41,8 +42,11 @@
     <li>مفتاح التشفير محمي بالرمز أو النمط أو كلمة السر التي تختارها (وبالبصمة إن فعّلتها عبر Android Keystore). لا نعرف رمزك ولا نستطيع فتح ملفاتك.</li>
     <li>النسخ الاحتياطي التلقائي إلى السحابة معطّل. «النسخة الاحتياطية المشفّرة» تُنشأ فقط عندما تطلبها أنت، وتُحفظ في المكان الذي تختاره، مشفّرة بكلمة سر تختارها.</li>
     <li><strong>سلة المحذوفات:</strong> الملفات التي تحذفها داخل التطبيق تبقى مشفّرة في السلة على هاتفك 30 يوماً ثم تُحذف نهائياً، ويمكنك استرجاعها أو حذفها نهائياً قبل ذلك.</li>
-    <li><strong>الإخفاء السريع من «مشاركة»:</strong> الملف يُشفَّر فوراً على هاتفك دون فتح التطبيق، ولا يمكن فتحه إلا برمزك.</li>
-    <li>عند حذف التطبيق أو مسح بياناته تُحذف الملفات المخفية نهائياً، إلا إن كانت لديك نسخة احتياطية.</li>
+    <li><strong>الإخفاء السريع من «مشاركة»:</strong> الملف يُشفَّر فوراً على هاتفك دون فتح التطبيق، ولا يمكن فتحه إلا بفتح الخزنة.</li>
+    <li><strong>فتح ملف بتطبيق آخر:</strong> الصور والفيديو والصوت تُفتح عادة داخل الخزنة. أما المستندات مثل PDF، والصور الكبيرة جدًا، فتُنشأ لها نسخة مؤقتة غير مشفّرة في مساحة التطبيق الخاصة ليقرأها التطبيق الذي تختاره، ثم تُمسح عند قفل الخزنة. ما يفعله ذلك التطبيق بالملف يخضع لسياسته هو.</li>
+    <li><strong>«حذف آمن» من «مشاركة»:</strong> بعد تأكيدك، يُكتب فوق الملفات التي أرسلتها ثم تُحذف ولا يُحتفظ بنسخة منها. لا يشمل ذلك النسخ الموجودة في السحابة أو في تطبيقات أخرى.</li>
+    <li><strong>موقع التصوير (GPS):</strong> لا يطلب التطبيق إذن الموقع، وقد يحذف أندرويد موقع التصوير من الصورة عند قراءتها، فلا يبقى في النسخة المخفية ولا بعد إرجاعها.</li>
+    <li>عند حذف التطبيق أو مسح بياناته تُحذف الملفات المخفية نهائياً، إلا إن كانت لديك نسخة احتياطية. على Android 10 فما فوق قد يعرض الهاتف عند الحذف خيار «الاحتفاظ ببيانات التطبيق»: إن حدّدته تبقى ملفاتك المشفّرة على الهاتف نفسه، وتُفتح برمزك بعد إعادة تثبيت التطبيق.</li>
   </ul>
 
   <h2>الصلاحيات</h2>
@@ -52,18 +56,23 @@
     <li><strong>مكان الملف الأصلي:</strong> يحفظ التطبيق اسم المجلد الذي جاء منه الملف (مثل DCIM/Camera) داخل الخزنة المشفّرة، ليتمكن من «إرجاعه إلى مكانه» عند طلبك.</li>
     <li><strong>اختيار الملفات والمشاركة:</strong> يقرأ التطبيق الملفات التي تختارها أنت أو ترسلها إليه بزر «مشاركة» فقط، ليشفّرها.</li>
     <li><strong>تأكيد الإخفاء:</strong> عند طلبك فقط، يُزال الملف الأصلي من المعرض بعد نقله مشفّرًا إلى الخزنة. يعرض Android نافذته الرسمية لذلك، إلا إذا سمحت للتطبيق بإذن «إدارة الوسائط» (اختياري، Android 12 فما فوق) فيتم الإخفاء مباشرة. يمكنك إلغاء هذا الإذن متى شئت من إعدادات الهاتف.</li>
-    <li><strong>الكاميرا (اختياري، «صورة المتطفّل»):</strong> مطفأة افتراضياً. إن فعّلتها أنت، تلتقط الكاميرا الأمامية صورة عند إدخال رمز خاطئ مرتين في شاشة قفل التطبيق. الصورة تُشفَّر فوراً وتُحفظ <strong>على هاتفك فقط</strong> داخل الخزنة، ولا تُرسل لأي جهة، ولا يراها إلا من يعرف رمزك. يمكنك إيقاف الميزة أو إلغاء إذن الكاميرا متى شئت.</li>
+    <li><strong>الكاميرا (اختياري، «صورة المتطفّل»):</strong> مطفأة افتراضيًا. إن فعّلتها أنت، تلتقط الكاميرا الأمامية صورة لمن أمام الهاتف عند المحاولة الخاطئة الثانية ثم الخامسة، في شاشة قفل الخزنة، وشاشة قفل التطبيقات، وشاشة كود الاسترجاع. الصورة تُشفَّر فورًا وتُحفظ <strong>على هاتفك فقط</strong> داخل الخزنة، ولا تُرسل لأي جهة، ولا يراها إلا من يستطيع فتح خزنتك. يمكنك حذفها أو إيقاف الميزة أو إلغاء إذن الكاميرا متى شئت.</li>
   </ul>
 
   <h2>قفل التطبيقات والحماية (اختياري)</h2>
+  <p>قبل أن يطلب «قفل التطبيقات» إذن الاستخدام أو الظهور فوق التطبيقات، يعرض التطبيق شاشة تشرح ما يقرؤه ويطلب موافقتك. إن لم توافق فلن يُفعَّل، وبقية الخزنة تعمل كالمعتاد.</p>
   <ul>
-    <li><strong>الوصول إلى بيانات الاستخدام:</strong> ليعرف التطبيق أي تطبيق فُتح الآن فيطلب رمزك على التطبيقات التي قفلتها. تُقرأ هذه المعلومة لحظياً على هاتفك فقط، ولا تُحفظ سجلاتها ولا تُرسل.</li>
+    <li><strong>قائمة التطبيقات المثبّتة:</strong> يقرأ التطبيق أسماء التطبيقات التي لها أيقونة على هاتفك وأيقوناتها، عندما تفتح شاشة اختيار التطبيقات، لتختار ما تريد قفله. لا يحفظ القائمة الكاملة، بل يحفظ على هاتفك فقط التطبيقات التي اخترت قفلها. لا تُرسل القائمة لأحد ولا تُستعمل للإعلانات أو التحليل.</li>
+    <li><strong>الوصول إلى بيانات الاستخدام (التطبيق المفتوح الآن):</strong> ليعرف التطبيق متى يُفتح تطبيق مقفل فيطلب رمزك. ما دام القفل مفعّلًا والشاشة مضاءة، يقرأ أحداث فتح التطبيقات وإغلاقها في آخر ثوانٍ، <strong>حتى عندما تكون الخزنة مغلقة</strong>. تُقرأ على هاتفك فقط، ولا يُحفظ لها سجل ولا تُرسل. يتوقف ذلك عند إطفاء «قفل التطبيقات» أو إلغاء الإذن من إعدادات الهاتف.</li>
     <li><strong>الظهور فوق التطبيقات الأخرى:</strong> لعرض شاشة القفل فوق التطبيق المقفل.</li>
     <li><strong>الإشعارات وخدمة تعمل في الخلفية:</strong> إشعار دائم صغير يُبقي القفل يعمل.</li>
-    <li><strong>المنبّهات الدقيقة والتشغيل عند بدء الهاتف:</strong> ليعود القفل وحده بعد إعادة التشغيل أو إذا أُوقف.</li>
-    <li><strong>مسؤول الجهاز:</strong> يُستخدم فقط لمنع حذف التطبيق أو إيقافه بدون رمزك. لا يقرأ التطبيق أي شيء ولا يغيّر أي إعداد عبر هذا الإذن، ويمكنك إيقافه من داخل التطبيق برمزك.</li>
-    <li><strong>ملف العمل («الحماية القصوى»):</strong> عند تفعيلك له فقط، يُنشأ ملف عمل على هاتفك لتجميد التطبيقات المحمية. لا يُرسل منه شيء، ويمكنك حذفه متى شئت من إعدادات الهاتف.</li>
+    <li><strong>التشغيل عند بدء الهاتف:</strong> ليعمل القفل من جديد بعد إعادة تشغيل الهاتف أو تحديث التطبيق ما دام مفعّلًا. إن أوقفت التطبيق من قائمة التطبيقات النشطة يبقى القفل متوقفًا حتى تفتح التطبيق أو يُحدَّث أو تعيد تشغيل الهاتف.</li>
+    <li><strong>البطارية:</strong> قد يفتح التطبيق إعدادات البطارية لتسمح له بالعمل في الخلفية إن أردت. لا يغيّرها بنفسه.</li>
+    <li><strong>معلومات العطل:</strong> إن توقف القفل، يُحفظ سبب التوقف على هاتفك فقط. لا يُرسل إلينا تلقائيًا؛ وإن ضغطت «نسخ التفاصيل» يُنسخ السبب مع إصدار التطبيق وأندرويد وطراز الهاتف، لترسله أنت إن شئت.</li>
   </ul>
+
+  <h2>مدة الحفظ والحذف</h2>
+  <p>تبقى بياناتك على هاتفك حتى تحذفها أنت. لحذفها كلها: إعدادات الهاتف، ثم التطبيقات، ثم «حافظة الأسرار»، ثم التخزين، ثم «إدارة المساحة»، ثم «حذف كل شيء نهائيًا». وحذف التطبيق يحذفها أيضًا، ما لم تختر «الاحتفاظ ببيانات التطبيق». لا نسخة لدينا، فلا نستطيع استرجاعها. ملف النسخة الاحتياطية الذي حفظته خارج التطبيق تحذفه أنت من مكانه.</p>
 
   <h2>الأطفال</h2>
   <p>التطبيق غير موجّه للأطفال دون 13 عاماً، ولا نجمع أي بيانات من أي مستخدم.</p>
@@ -77,21 +86,25 @@
 
 <section id="en" class="en" dir="ltr" lang="en">
   <h1>Secrets Keeper Privacy Policy</h1>
-  <p class="muted">Last updated: November 30, 2026 · Publisher: JoTech Apps · com.aaa78jotech.vault</p>
+  <p class="muted">Last updated: December 20, 2026 · Publisher: JoTech Apps · com.aaa78jotech.vault</p>
 
   <p>Secrets Keeper hides your photos, videos and files by encrypting them on your phone, and can optionally look like a working calculator. The app does not connect to the internet and does not request the internet permission.</p>
 
   <h2>Data we collect</h2>
   <p><strong>None.</strong> We do not collect any personal data and we do not send any information to any server or third party. There are no accounts, no ads and no analytics or trackers.</p>
+  <p>To make its features work, the app accesses some data <strong>on your phone only</strong>, and it never reaches us: the photos, videos and files you choose, the camera if you turn on "Intruder photo", and the list of installed apps and the app open on the screen if you use "App lock". Details are below.</p>
 
   <h2>Where your files are stored</h2>
   <ul>
     <li>Files you hide are encrypted with AES-256 and stored <strong>only in the app's private storage on your phone</strong>. File names and types are encrypted too.</li>
-    <li>The encryption key is protected by the PIN you choose (and by your fingerprint through the Android Keystore, if you enable it). We do not know your PIN and cannot open your files.</li>
+    <li>The encryption key is protected by the PIN, pattern or password you choose (and by your fingerprint through the Android Keystore, if you enable it). We do not know your PIN, pattern or password and cannot open your files.</li>
     <li>Automatic cloud backup is disabled. An "encrypted backup" is created only when you ask for it, saved where you choose and encrypted with a password you choose.</li>
     <li><strong>Trash:</strong> files you delete inside the app stay encrypted in the trash on your phone for 30 days and are then deleted for good. You can restore them or delete them for good before that.</li>
-    <li><strong>Quick hide from "Share":</strong> the file is encrypted on your phone at once without opening the app, and can only be opened with your PIN.</li>
-    <li>Uninstalling the app or clearing its data permanently deletes the hidden files, unless you have a backup.</li>
+    <li><strong>Quick hide from "Share":</strong> the file is encrypted on your phone at once without opening the app, and can only be opened by unlocking the vault.</li>
+    <li><strong>Opening a file with another app:</strong> photos, videos and audio normally open inside the vault. For documents such as PDF, and for very large pictures, a temporary unencrypted copy is made in the app's private storage so the app you choose can read it, and it is erased when the vault locks. What that app does with the file is covered by its own policy.</li>
+    <li><strong>"Secure delete" from "Share":</strong> after you confirm, the files you sent are overwritten and then deleted, and no copy is kept. This does not include copies in the cloud or in other apps.</li>
+    <li><strong>Photo location (GPS):</strong> the app does not ask for the location permission. Android may remove the place a photo was taken when the app reads it, so it may be missing from the hidden copy and after you restore it.</li>
+    <li>Uninstalling the app or clearing its data permanently deletes the hidden files, unless you have a backup. On Android 10 and later your phone may offer "Keep app data" when you uninstall: if you select it, your encrypted files stay on the same phone and open with your PIN after you install the app again.</li>
   </ul>
 
   <h2>Permissions</h2>
@@ -101,18 +114,23 @@
     <li><strong>Original location:</strong> the app keeps the name of the folder a file came from (for example DCIM/Camera) inside the encrypted vault, so it can "restore it to its original place" when you ask.</li>
     <li><strong>File picker and Share:</strong> the app reads only the files you pick or send to it with "Share", in order to encrypt them.</li>
     <li><strong>Confirm hide:</strong> only when you ask, the original is removed from the gallery after it has been encrypted into the vault. Android shows its own dialog for this, unless you allow the optional "Media management" permission (Android 12+), in which case hiding happens directly. You can revoke this permission any time in your phone settings.</li>
-    <li><strong>Camera (optional, "Intruder photo"):</strong> off by default. If you turn it on, the front camera takes a photo when a wrong PIN is entered twice on the app's lock screen. The photo is encrypted at once and kept <strong>on your phone only</strong> inside the vault; it is never sent anywhere and only someone with your PIN can see it. You can turn the feature off or revoke the camera permission any time.</li>
+    <li><strong>Camera (optional, "Intruder photo"):</strong> off by default. If you turn it on, the front camera takes a photo of whoever is in front of the phone at the second and again at the fifth wrong try, on the vault's lock screen, the app-lock screen and the recovery code screen. The photo is encrypted at once and kept <strong>on your phone only</strong> inside the vault; it is never sent anywhere and only someone who can unlock your vault can see it. You can delete the photos, turn the feature off or revoke the camera permission any time.</li>
   </ul>
 
   <h2>App lock and protection (optional)</h2>
+  <p>Before "App lock" asks for usage access or display over other apps, the app shows a screen that explains what it reads and asks for your consent. If you do not agree, app lock is not turned on and the rest of the vault works as usual.</p>
   <ul>
-    <li><strong>Usage access:</strong> so the app knows which app was just opened and can ask for your PIN on the apps you locked. This is read live on your phone only; no history is kept or sent.</li>
+    <li><strong>List of installed apps:</strong> the app reads the names and icons of the apps that have a launcher icon on your phone when you open the screen for choosing apps, so you can pick what to lock. The full list is not stored; only the apps you chose to lock are saved, on your phone only. The list is never sent to anyone and never used for ads or analytics.</li>
+    <li><strong>Usage access (the app open right now):</strong> so the app knows when a locked app opens and can ask for your PIN. While app lock is on and the screen is lit, it reads the app open and close events of the last few seconds, <strong>even when the vault is closed</strong>. They are read on your phone only; no history is kept or sent. This stops when you turn app lock off or revoke the permission in your phone settings.</li>
     <li><strong>Display over other apps:</strong> to show the lock screen over a locked app.</li>
     <li><strong>Notifications and a background service:</strong> a small permanent notification keeps the lock running.</li>
-    <li><strong>Exact alarms and start at boot:</strong> so the lock comes back by itself after a restart or if it is stopped.</li>
-    <li><strong>Device admin:</strong> used only to prevent uninstalling or stopping the app without your PIN. The app reads nothing and changes no setting through it, and you can turn it off inside the app with your PIN.</li>
-    <li><strong>Work profile ("Max protection"):</strong> only if you turn it on, a work profile is created on your phone to freeze protected apps. Nothing is sent from it, and you can remove it any time in your phone settings.</li>
+    <li><strong>Start at boot:</strong> so the lock works again after the phone restarts or the app is updated, while app lock is on. If you stop the app from the Active apps list, the lock stays stopped until you open the app, the app is updated, or you restart the phone.</li>
+    <li><strong>Battery:</strong> the app may open the battery settings so you can allow it to run in the background if you wish. It does not change them itself.</li>
+    <li><strong>Problem details:</strong> if app lock stops, the reason is saved on your phone only. It is not sent to us automatically; if you tap "Copy details", the reason is copied with the app version, Android version and phone model, so you can send it yourself if you want.</li>
   </ul>
+
+  <h2>Retention and deletion</h2>
+  <p>Your data stays on your phone until you delete it. To delete all of it: phone settings, Apps, Secrets Keeper, Storage, "Manage storage", "Delete everything permanently". Uninstalling the app also deletes it, unless you choose "Keep app data". We have no copy, so we cannot recover it. A backup file you saved outside the app must be deleted by you where you saved it.</p>
 
   <h2>Children</h2>
   <p>The app is not directed at children under 13, and we collect no data from any user.</p>
