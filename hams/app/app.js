@@ -51,6 +51,7 @@
       removeFriendQ: (n) => `إزالة ${n} من أصدقائك؟ ستُحذف محادثته من هذا الجهاز ولن تصلك رسائله. يمكنك إضافته من جديد برابطه.`,
       delChatQ: "حذف هذه المحادثة وكل رسائلها من هذا الجهاز؟ يبقى الصديق في «الأصدقاء».",
       delForAll: "حذف لدى الجميع", delForAllQ: "حذف هذه الرسالة لديك ولدى صديقك؟", msgDeleted: "حُذفت هذه الرسالة",
+      imgQuality: "جودة الصورة", imgNormal: "عادية (أسرع)", imgHd: "الجودة الأصلية (HD)", imgNote: "في الحالتين نحذف موقعك وبيانات الصورة المخفية.",
       reply: "رد", edit: "تعديل", edited: "معدّلة", editingMsg: "تعديل الرسالة", voiceShort: "🎤 رسالة صوتية", msgActions: "الرسالة",
       onlineNow: "متصل الآن", lastSeen: (x) => `آخر ظهور ${x}`, today: "اليوم", yesterday: "أمس",
       presTitle: "إظهار حالة الاتصال", presOn: "أصدقاؤك يرون متى تكون متصلاً، وأنت ترى حالتهم",
@@ -97,6 +98,7 @@
       removeFriendQ: (n) => `Remove ${n} from your friends? Their chat will be deleted from this device and you will no longer receive their messages. You can add them again with their link.`,
       delChatQ: "Delete this chat and all its messages from this device? The friend stays in “Friends”.",
       delForAll: "Delete for everyone", delForAllQ: "Delete this message for you and your friend?", msgDeleted: "This message was deleted",
+      imgQuality: "Photo quality", imgNormal: "Standard (faster)", imgHd: "Original quality (HD)", imgNote: "Either way we remove your location and the photo’s hidden data.",
       reply: "Reply", edit: "Edit", edited: "edited", editingMsg: "Edit message", voiceShort: "🎤 Voice message", msgActions: "Message",
       onlineNow: "Online now", lastSeen: (x) => `Last seen ${x}`, today: "today", yesterday: "yesterday",
       presTitle: "Show when I’m online", presOn: "Friends see when you’re online, and you see theirs",
@@ -924,16 +926,23 @@
   }
 
   // ---------- الصور والصوت ----------
-  async function compressImage(file) {
+  // عادية: 1600 بكسل بجودة 0.8 — أصلية (HD): حتى 4096 بكسل بأعلى جودة تتسع في حد الإرسال.
+  // في الحالتين إعادة الرسم تحذف EXIF (الموقع الجغرافي وغيره).
+  async function compressImage(file, hd) {
     let src;
     try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
     catch (e) { src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); }); }
-    const w = src.width, h = src.height, k = Math.min(1, 1600 / Math.max(w, h));
-    const c = document.createElement("canvas");
-    c.width = Math.round(w * k); c.height = Math.round(h * k);
-    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
-    const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.8)); // إعادة الرسم تحذف EXIF (الموقع)
-    return new Uint8Array(await blob.arrayBuffer());
+    let side = hd ? 4096 : 1600, q = hd ? 0.92 : 0.8;
+    const limit = 4600000;
+    for (;;) {
+      const w = src.width, h = src.height, k = Math.min(1, side / Math.max(w, h));
+      const c = document.createElement("canvas");
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+      const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", q));
+      if (!hd || blob.size <= limit) return new Uint8Array(await blob.arrayBuffer());
+      if (q > 0.77) q -= 0.08; else { side = Math.round(Math.max(c.width, c.height) * 0.8); q = 0.88; }
+    }
   }
 
   let rec = null;
@@ -1157,7 +1166,11 @@
     };
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !isIos() && !/android/i.test(navigator.userAgent)) { e.preventDefault(); send(); } });
     const file = el("input", { type: "file", accept: "image/*", hidden: true });
-    file.addEventListener("change", async () => { const f = file.files[0]; if (!f) return; const b = await compressImage(f); run(async () => { await sendMedia(id, "IMAGE", b); refresh(true); }); });
+    file.addEventListener("change", () => {
+      const f = file.files[0]; file.value = ""; if (!f) return;
+      const go = (hd) => run(async () => { const b = await compressImage(f, hd); await sendMedia(id, "IMAGE", b); refresh(true); });
+      dialog(t.imgQuality, el("p", { class: "muted small" }, t.imgNote), [[t.cancel], [t.imgHd, () => go(true)], [t.imgNormal, () => go(false), "primary"]]);
+    });
 
     const back = el("button", { class: "icon", "aria-label": "back", onclick: () => { view = { name: "home" }; render(); } }, lang === "ar" ? "→" : "←");
     const openInfo = () => { view = { name: "ginfo", id }; render(); };
