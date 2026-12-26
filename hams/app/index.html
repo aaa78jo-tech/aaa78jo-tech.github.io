@@ -71,6 +71,18 @@ input:focus, textarea:focus { border-color:var(--accent); }
 .media audio { width:240px; max-width:100%; }
 .composer { display:flex; align-items:flex-end; gap:6px; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--bg); }
 .composer textarea { flex:1; resize:none; padding:10px 14px; border-radius:22px; max-height:140px; }
+.txt.big { font-size:38px; line-height:1.25; }
+.emoji { height:260px; flex:none; display:flex; flex-direction:column; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+.tabs { display:flex; gap:8px; padding:8px 10px; }
+.tab { flex:1; padding:8px; border-radius:12px; font-weight:700; color:var(--muted); }
+.tab.sel { background:var(--accent2); color:var(--accent); }
+.grid { flex:1; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(44px, 1fr)); align-content:start; padding:0 6px 8px; }
+.grid button { height:44px; font-size:26px; padding:0; }
+.phr { flex:1; overflow-y:auto; padding-bottom:8px; }
+.phr button.grow, .phr .add { text-align:start; padding:10px 16px; width:100%; }
+.phr .add { color:var(--accent); font-weight:700; }
+.phr-row { display:flex; align-items:center; }
+.phr-row .icon { font-size:15px; }
 .send { width:44px; height:44px; border-radius:50%; background:var(--accent); color:#fff; font-size:18px; flex:none; }
 .rec { background:var(--danger); color:#fff; border-radius:22px; padding:12px; font-weight:700; }
 .dlg-bg { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }

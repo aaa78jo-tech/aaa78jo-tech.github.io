@@ -28,6 +28,11 @@
       typeMsg: "اكتب رسالة…", sending: "قيد الإرسال", sent: "أُرسلت", delivered: "وصلت",
       photo: "صورة", voice: "رسالة صوتية", recording: "جارٍ التسجيل… اضغط للإيقاف والإرسال",
       micDenied: "لا يمكن استخدام الميكروفون", tooBig: "الملف كبير جداً",
+      emojiOpen: "إيموجي وعبارات", emojiTab: "إيموجي", phrTab: "عبارات", phrAdd: "إضافة عبارة", phrHint: "اكتب عبارة تستخدمها كثيراً", save: "حفظ",
+      phrases: ["السلام عليكم", "وعليكم السلام ورحمة الله", "كيف حالك؟", "أنا في الطريق", "أتصل بك لاحقاً", "مشغول الآن، أرد عليك قريباً", "أين أنت؟", "شكراً جزيلاً", "تمام، اتفقنا", "إن شاء الله", "صباح الخير", "تصبح على خير"],
+      muteTitle: "إشعارات المحادثة", muteOn: "كتم", muteOff: "إلغاء الكتم",
+      muteQ: (n) => `لن يصلك إشعار من ${n} على هذا المتصفح، ولا من رسائله في الجروبات. الرسائل تصل كالعادة، ولن يعرف بذلك.`,
+      muteIsOn: (n) => `${n} مكتوم على هذا المتصفح. هل تعيد الإشعارات؟`,
       ttl: "الرسائل المختفية", ttlNames: { 0: "إيقاف", 300: "5 دقائق", 3600: "ساعة", 86400: "يوم", 604800: "أسبوع" },
       ttlBanner: (x) => `تختفي الرسائل بعد ${x}`,
       delContact: "حذف الصديق والمحادثة", delContactQ: "حذف هذا الصديق وكل الرسائل من هذا الجهاز؟",
@@ -79,6 +84,11 @@
       typeMsg: "Message…", sending: "Sending", sent: "Sent", delivered: "Delivered",
       photo: "Photo", voice: "Voice message", recording: "Recording… tap to stop and send",
       micDenied: "Can’t use the microphone", tooBig: "File is too large",
+      emojiOpen: "Emoji and phrases", emojiTab: "Emoji", phrTab: "Phrases", phrAdd: "Add a phrase", phrHint: "Write a phrase you use often", save: "Save",
+      phrases: ["Hello!", "How are you?", "I’m on my way", "I’ll call you later", "I’m busy, I’ll reply soon", "Where are you?", "Thank you very much", "Okay, agreed", "Good morning", "Good night"],
+      muteTitle: "Chat notifications", muteOn: "Mute", muteOff: "Unmute",
+      muteQ: (n) => `You won't get notifications from ${n} in this browser, including for their group messages. Messages still arrive and they won't be told.`,
+      muteIsOn: (n) => `${n} is muted in this browser. Turn notifications back on?`,
       ttl: "Disappearing messages", ttlNames: { 0: "Off", 300: "5 minutes", 3600: "1 hour", 86400: "1 day", 604800: "1 week" },
       ttlBanner: (x) => `Messages disappear after ${x}`,
       delContact: "Delete friend and chat", delContactQ: "Delete this friend and all messages from this device?",
@@ -675,7 +685,8 @@
   // يسجّل إن تغيّر العنوان أو قائمة الأصدقاء، أو مرّ يوم
   async function registerPush(sub, force) {
     const secrets = [];
-    for (const id of knownPeers()) secrets.push(hex(await boxSecret(id, false)));
+    for (const id of knownPeers()) if (!(contacts[id] || {}).mute) secrets.push( // v0.9.5: صديق مكتوم لا نسجّل صندوقه، فلا تصل نبضة له
+      hex(await boxSecret(id, false)));
     secrets.push(hex(me.introSecret));
     const s = hex(await sha256(enc.encode(sub.endpoint + "|" + secrets.slice().sort().join())));
     const last = (await get("push")) || {};
@@ -1261,7 +1272,7 @@
         const who = last && id.startsWith("G:") && !last.out ? memberName(id, last.from) + ": " : "";
         return el("li", { onclick: () => openChat(id) },
           el("span", { class: "avatar" }, id.startsWith("G:") ? "👥" : id.startsWith("L:") ? "📢" : initial(name)),
-          el("div", { class: "grow" }, el("b", { class: "ellip" }, name),
+          el("div", { class: "grow" }, el("b", { class: "ellip" }, name + ((contacts[id] || {}).mute ? " 🔕" : "")),
             el("div", { class: "muted ellip" }, last ? who + (last.kind === "IMAGE" ? "📷 " + t.photo : last.kind === "VOICE" ? "🎤 " + t.voice : last.body) : "")),
           u ? el("span", { class: "badge" }, String(u)) : last ? el("span", { class: "muted small" }, fmtTime(last.ts)) : null);
       })) : el("p", { class: "empty muted" }, t.noChats));
@@ -1313,6 +1324,43 @@
     setTimeout(() => ta.focus(), 50);
   }
 
+  // ---------- الإيموجي والعبارات (v0.9.5) ----------
+  const EMOJIS = "😀 😁 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 😎 🤩 🤔 🤗 🤭 😐 🙄 😏 😴 😌 😔 😢 😭 😡 😱 😳 🥺 😷 🤒 🤦 🤷 🙈 👍 👎 👌 ✌️ 🤞 👋 🤝 🙏 👏 💪 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 💕 💯 🔥 ✨ ⭐ 🌙 ☀️ 🌧️ 🌹 🌷 🌿 🎉 🎂 🎁 🎈 🏆 ☕ 🍵 🍕 🍔 🍎 🍰 ⚽ 🎮 🎵 📷 📞 💻 📍 🚗 ✈️ 🏠 🏥 🕌 💼 💰 🛒 ⏰ ✅ ❌ ❓ ❗ 🇯🇴 🇵🇸".split(" ");
+  let panel = "", phrases = null; // phrases = null: القائمة الجاهزة بلغة الواجهة
+  const savePhrases = async (l) => { phrases = l.slice(0, 60); await put("phrases", phrases); };
+  // حتى 3 إيموجي بلا كلام: تظهر كبيرة
+  const emojiOnly = (x) => {
+    const v = String(x).trim();
+    if (!v || v.length > 40 || !/^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200d|\ufe0f)+$/u.test(v)) return false;
+    return window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(v)].length <= 3 : v.length <= 6;
+  };
+  function insertText(v) {
+    const ta = document.getElementById("composer"); if (!ta) return;
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    if (ta.value.length - (b - a) + v.length > MAX_TEXT) return;
+    ta.setRangeText(v, a, b, "end"); ta.dispatchEvent(new Event("input"));
+  }
+  function setPanel(p) {
+    panel = p; const old = $(".emoji"), scr = $(".screen.chat"); if (old) old.remove();
+    const btn = $(".emoji-btn"); if (btn) btn.classList.toggle("on", !!p);
+    if (p && scr) scr.append(emojiPanel());
+    toEnd();
+  }
+  function emojiPanel() {
+    const list = phrases || t.phrases;
+    const tab = (k, label) => el("button", { class: "tab" + (panel === k ? " sel" : ""), onclick: () => setPanel(k) }, label);
+    return el("div", { class: "emoji" }, el("div", { class: "tabs" }, tab("e", t.emojiTab), tab("p", t.phrTab)),
+      panel === "e" ? el("div", { class: "grid" }, EMOJIS.map((e) => el("button", { onclick: () => insertText(e) }, e)))
+        : el("div", { class: "phr" }, el("button", { class: "add", onclick: addPhrase }, "＋ " + t.phrAdd),
+          list.map((p) => el("div", { class: "phr-row" }, el("button", { class: "grow", dir: "auto", onclick: () => insertText(p) }, p),
+            el("button", { class: "icon muted", "aria-label": t.del + " " + p, onclick: () => run(async () => { await savePhrases(list.filter((x) => x !== p)); setPanel("p"); }) }, "✕")))));
+  }
+  function addPhrase() {
+    const ta = el("textarea", { rows: 2, maxlength: 300, placeholder: t.phrHint });
+    dialog(t.phrAdd, ta, [[t.cancel], [t.save, () => { const v = ta.value.trim(); if (v) run(async () => { await savePhrases([v, ...(phrases || t.phrases).filter((x) => x !== v)]); setPanel("p"); }); }, "primary"]]);
+    setTimeout(() => ta.focus(), 50);
+  }
+
   const convSig = (id) => { const g = groups[id] || lists[id]; return g ? String(g.v || 0) + (g.left ? "L" : "") + (g.members || []).length : ""; };
 
   function chat(id) {
@@ -1322,6 +1370,7 @@
     ta.value = draft[id] || "";
     const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 140) + "px"; };
     ta.addEventListener("input", () => { draft[id] = ta.value; grow(); });
+    ta.addEventListener("pointerdown", () => { if (panel && matchMedia("(pointer: coarse)").matches) setPanel(""); });
     setTimeout(grow, 0);
     const send = () => {
       const v = ta.value; if (!v.trim()) return;
@@ -1346,7 +1395,8 @@
         el("span", { class: "avatar sm" }, initial(c.name)),
         el("div", { class: "grow" }, el("b", {}, c.name),
           el("div", { class: "muted small pres-line", hidden: !presenceText(id) }, presenceText(id)),
-          c.byLink ? el("div", { class: "muted small" }, t.unverified + " · " + shortId(id)) : null),
+          c.byLink ? el("div", { class: "muted small ellip" }, "\u2068" + shortId(id) + "\u2069 · " + t.unverified) : null),
+        c.mute || pushState() === "on" ? el("button", { class: "icon" + (c.mute ? " on" : ""), "aria-label": t.muteTitle, onclick: () => muteDialog(id) }, c.mute ? "🔕" : "🔔") : null,
         el("button", { class: "icon" + (c.ttl ? " on" : ""), "aria-label": t.ttl, onclick: () => ttlDialog(id) }, "⏱"),
         el("button", { class: "icon", "aria-label": t.delChat, onclick: () => dialog(null, el("p", {}, t.delChatQ), [[t.cancel],
           [t.removeFriend, () => confirmRemove(id)],
@@ -1364,6 +1414,7 @@
     const composer = g && g.left ? el("div", { class: "composer muted center" }, t.leftNote) : el("div", { class: "composer" },
         file,
         el("button", { class: "icon", "aria-label": t.photo, onclick: () => file.click() }, "📷"),
+        rec ? null : el("button", { class: "icon emoji-btn" + (panel ? " on" : ""), "aria-label": t.emojiOpen, onclick: () => { setPanel(panel ? "" : "e"); if (!panel) ta.focus(); } }, "🙂"),
         rec ? el("button", { class: "rec grow", onclick: () => toggleRecord(id) }, "● " + t.recording) : ta,
         !rec && window.MediaRecorder ? el("button", { class: "icon", "aria-label": t.voice, onclick: () => toggleRecord(id) }, "🎤") : null,
         rec ? null : el("button", { class: "send", "aria-label": "send", onclick: send }, lang === "ar" ? "◀" : "▶"));
@@ -1371,7 +1422,7 @@
       c ? el("div", { class: "banner soft", hidden: !c.ttl }, c.ttl ? t.ttlBanner(t.ttlNames[c.ttl] || c.ttl + "s") : "")
         : el("div", { class: "banner soft" }, g ? t.groupNote : t.listNote),
       el("div", { class: "msgs", onscroll: (e) => { const b = e.target; stick = b.scrollHeight - b.scrollTop - b.clientHeight < 60; } }, list.map(bubbleNode)),
-      bar, composer);
+      bar, composer, panel && !rec && !(g && g.left) ? emojiPanel() : null);
   }
 
   // ---------- إنشاء/تعديل جروب أو قائمة ----------
@@ -1457,7 +1508,7 @@
     const canDel = canDeleteForAll(x);
     let content;
     if (x.deleted) content = el("div", { class: "txt deleted" }, "🚫 " + t.msgDeleted);
-    else if (x.kind === "TEXT") content = el("div", {}, x.re ? quoteEl(x.peer, x.re) : null, el("div", { class: "txt", dir: "auto" }, x.body));
+    else if (x.kind === "TEXT") content = el("div", {}, x.re ? quoteEl(x.peer, x.re) : null, el("div", { class: "txt" + (!x.re && emojiOnly(x.body) ? " big" : ""), dir: "auto" }, x.body));
     else {
       const holder = el("div", { class: "media" });
       mediaUrl(x).then((u) => {
@@ -1486,6 +1537,16 @@
     const m = c.node.querySelector(".meta"), txt = metaText(x);
     if (m.textContent !== txt) m.textContent = txt;
     return c.node;
+  }
+
+  // v0.9.5: كتم صديق على هذا المتصفح فقط. النبضة لا تحمل اسم المرسل، فلا يمكن هنا «إشعار بلا صوت» ولا كتم جروب وحده
+  function muteDialog(id) {
+    const c = contacts[id];
+    dialog(t.muteTitle, el("p", { class: "muted" }, c.mute ? t.muteIsOn(c.name) : t.muteQ(c.name)), [[t.cancel],
+      [c.mute ? t.muteOff : t.muteOn, () => run(async () => {
+        if (c.mute) delete c.mute; else c.mute = true;
+        await saveContacts(); pushAt = 0; syncPush(); render();
+      }), "primary"]]);
   }
 
   function ttlDialog(id) {
@@ -1546,7 +1607,7 @@
     const saved = await get("me");
     if (saved) {
       me = saved; me.id = await H.fingerprint(me.pub);
-      contacts = (await get("contacts")) || {};
+      contacts = (await get("contacts")) || {}; phrases = await get("phrases") || null;
       msgs = (await get("msgs")) || [];
       const r = (await get("ratchets")) || {};
       ratchets = r.s || {}; meta = r.m || {};
