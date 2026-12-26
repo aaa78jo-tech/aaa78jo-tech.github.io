@@ -184,10 +184,12 @@
       return r.ok ? await r.json() : null;
     } catch (e) { online = false; return null; }
   }
-  async function relaySend(items) {
+  // cancel: حُذفت الرسالة أثناء رفعها، فنوقف بقية القطع
+  async function relaySend(items, cancel) {
     let batch = [], size = 0;
     const flush = async () => {
       if (!batch.length) return true;
+      if (cancel && cancel()) return false;
       const r = await post("/v1/send", { items: batch });
       batch = []; size = 0;
       return !!(r && r.ok);
@@ -198,15 +200,23 @@
     }
     return flush();
   }
-  async function relayFetch(secrets) {
-    const out = []; let after = 0;
-    for (let i = 0; i < 20; i++) {
-      const r = await post("/v1/fetch", { secrets, after });
-      if (!r) return null;
-      for (const o of r.items || []) { out.push(o); after = Math.max(after, o.id); }
-      if (!r.more) break;
-    }
-    return out;
+  // مساران خارج طابور التشفير (v0.9.3): الرسائل بالترتيب، والصور الكبيرة وحدها.
+  // فلا ينتظر استلام الرسائل ولا كتابتها حتى ينتهي رفع صورة.
+  const lanes = { s: Promise.resolve(), b: Promise.resolve() };
+  function netSend(items, cancel, lane) {
+    const k = lane || (items.length > 24 ? "b" : "s");
+    const p = lanes[k].then(() => relaySend(items, cancel)).catch(() => false);
+    lanes[k] = p;
+    return p;
+  }
+  const cancelled = new Set(); // رسائل حُذفت أثناء رفعها
+  // صورة فشل إرسالها: مهلة تكبر مع كل محاولة، حتى لا نعيد رفع ملف كبير كل ثوانٍ
+  const retryAt = {};
+  const mayRetry = (k) => !retryAt[k] || Date.now() >= retryAt[k].at;
+  function noteResult(k, ok) {
+    if (ok) { delete retryAt[k]; return; }
+    const n = ((retryAt[k] || {}).n || 0) + 1;
+    retryAt[k] = { n, at: Date.now() + Math.min(300000, 5000 * 2 ** Math.min(n, 6)) };
   }
 
   // ---------- المفاتيح والصناديق ----------
@@ -296,7 +306,7 @@
   }
   async function sendControl(id, inner) {
     const s = await H.sealStatic(await staticKey(id), inner);
-    await relaySend([{ box: await boxId(await boxSecret(id, true)), data: JSON.stringify({ t: "ctl", ...s }) }]);
+    await netSend([{ box: await boxId(await boxSecret(id, true)), data: JSON.stringify({ t: "ctl", ...s }) }], null, "s");
   }
   async function handleControl(id, j) {
     let inner;
@@ -312,18 +322,66 @@
     if (s < 0 || !contacts[id] || contacts[id].ttl === s) return;
     contacts[id].ttl = s; saveContacts();
   }
+  // التأكيدات وأشباهها تخرج معاً في طلب واحد بدل طلب لكل رسالة. إن فشل الطلب تبقى للمحاولة التالية
+  let outbox = [], outTimer = 0;
   async function sendInner(id, inner) {
     const f = await sealFrame(id, inner);
     await saveRatchets();
-    return relaySend([{ box: await boxId(await boxSecret(id, true)), data: f }]);
+    outbox.push({ box: await boxId(await boxSecret(id, true)), data: f });
+    clearTimeout(outTimer); outTimer = setTimeout(flushOutbox, 30);
+    return true;
+  }
+  async function flushOutbox() {
+    clearTimeout(outTimer);
+    const items = outbox; outbox = [];
+    if (items.length && !(await netSend(items, null, "s"))) outbox = items.concat(outbox).slice(-500);
+  }
+
+  // ---------- استلام الصور قطعةً قطعة ----------
+  // ما نستلمه يُحذف من الصندوق، فنحفظ كل قطعة هنا: لو أُغلقت الصفحة في منتصف صورة نكمل من حيث توقفنا (v0.9.3)
+  const partRange = (key) => IDBKeyRange.bound("q:" + key + "#", "q:" + key + "#\uffff");
+  async function beginIncoming(key, inc) {
+    const old = incoming[key];
+    if (old && old.kind === inc.kind && old.parts.length === inc.parts.length) return; // أُعيد إرسالها: نكمل الناقص فقط
+    incoming[key] = inc;
+    await idb("readwrite", (st) => {
+      st.delete(partRange(key));
+      return st.put({ kind: inc.kind, ts: inc.ts, dur: inc.dur, ttl: inc.ttl, n: inc.parts.length, at: Date.now() }, "p:" + key);
+    });
+  }
+  // تعيد الملف كاملاً عند وصول آخر قطعة، وإلا null
+  async function addPart(key, i, d) {
+    const inc = incoming[key];
+    if (!inc || !(i >= 0 && i < inc.parts.length) || inc.parts[i]) return null;
+    let b; try { b = unb64(d); } catch (e) { return null; }
+    inc.parts[i] = b; inc.got++;
+    if (inc.got === inc.parts.length) return cat(...inc.parts);
+    await put("q:" + key + "#" + i, b);
+    return null;
+  }
+  async function dropPartial(key) {
+    delete incoming[key];
+    await idb("readwrite", (st) => { st.delete(partRange(key)); return st.delete("p:" + key); });
+  }
+  async function loadPartials() {
+    for (const k of await idb("readonly", (st) => st.getAllKeys(IDBKeyRange.bound("p:", "p:\uffff")))) {
+      const key = k.slice(2), p = await get(k);
+      if (!p || Date.now() - p.at > 14 * 86400000) { await dropPartial(key); continue; }
+      const parts = new Array(p.n); let got = 0;
+      for (let i = 0; i < p.n; i++) { const b = await get("q:" + key + "#" + i); if (b) { parts[i] = b; got++; } }
+      incoming[key] = { kind: p.kind, ts: p.ts, dur: p.dur, ttl: p.ttl, parts, got };
+    }
   }
 
   async function handleFrame(id, j) {
     if (j.t === "ctl") return handleControl(id, j);
     if (j.t !== "msg") return;
     const inner = await openFrame(id, j);
-    await saveRatchets();
-    if (!inner) return;
+    // الرسالة تُحفظ أولاً ثم حالة التشفير: لو أُغلقت الصفحة بينهما تُستلم من جديد ولا تضيع
+    try { if (inner) await handleInner(id, inner); } finally { await saveRatchets(); }
+  }
+
+  async function handleInner(id, inner) {
     if (inner.g !== undefined) return handleGroupInner(id, inner);
     if (!contacts[id]) return; // عضو جروب ليس صديقاً: لا رسائل خاصة
     const ttl = inner.ttl === undefined ? -1 : +inner.ttl;
@@ -342,22 +400,20 @@
         const n = +inner.n;
         if (!["IMAGE", "VOICE"].includes(inner.kind) || !(n >= 1 && n <= MAX_CHUNKS)) return;
         if (msgs.some((x) => x.id === inner.id)) { await sendInner(id, { k: "ack", id: inner.id }); return; }
-        incoming[id + ":" + inner.id] = { kind: inner.kind, ts: +inner.ts, dur: +inner.dur || 0, ttl, parts: new Array(n), got: 0 };
+        await beginIncoming(id + ":" + inner.id, { kind: inner.kind, ts: +inner.ts, dur: +inner.dur || 0, ttl, parts: new Array(n), got: 0 });
         break;
       }
       case "chunk": {
         const key = id + ":" + inner.id, inc = incoming[key];
         if (!inc) return;
-        const i = +inner.i;
-        if (!(i >= 0 && i < inc.parts.length) || inc.parts[i]) return;
-        inc.parts[i] = unb64(inner.d); inc.got++;
-        if (inc.got === inc.parts.length) {
-          delete incoming[key];
-          await put("m:" + inner.id, cat(...inc.parts));
+        const all = await addPart(key, +inner.i, inner.d);
+        if (all) {
+          await put("m:" + inner.id, all);
           adoptTtl(id, inc.ttl);
           msgs.push({ id: String(inner.id), peer: id, out: false, body: "", ts: inc.ts || Date.now(), st: "R",
             kind: inc.kind, dur: inc.dur, exp: expiryFor(Math.max(0, inc.ttl)) });
           await saveMsgs(); notify(id);
+          await dropPartial(key);
           await sendInner(id, { k: "ack", id: inner.id });
         }
         break;
@@ -366,6 +422,7 @@
       case "del": { // صديقك حذف رسالته لدى الجميع
         const mid = String(inner.id || "");
         if (!mid || mid.length > 64) return;
+        if (incoming[id + ":" + mid]) await dropPartial(id + ":" + mid);
         await markDeleted(id, mid, null);
         await sendInner(id, { k: "dack", id: "del:" + mid });
         break;
@@ -416,7 +473,7 @@
 
   // ---------- الإرسال ----------
   async function transmit(x) {
-    if (x.st !== "P" || x.deleted || inFlight.has(x.id) || !contacts[x.peer]) return; // الجروبات عبر flushGroupOut
+    if (x.st !== "P" || x.deleted || inFlight.has(x.id) || !contacts[x.peer] || !mayRetry(x.id)) return; // الجروبات عبر flushGroupOut
     const id = x.peer, ttl = contacts[id].ttl || 0;
     let inners;
     if (x.kind === "TEXT") inners = [{ k: "text", id: x.id, body: x.body, ts: x.ts, ttl, ...(x.re ? { re: x.re } : {}) }];
@@ -431,10 +488,16 @@
     const frames = [];
     for (const inner of inners) frames.push(await sealFrame(id, inner));
     await saveRatchets();
-    const box = await boxId(await boxSecret(id, true));
-    const ok = await relaySend(frames.map((f) => ({ box, data: f })));
-    inFlight.delete(x.id);
-    if (ok && x.st === "P") { x.st = "S"; await saveMsgs(); }
+    const box = await boxId(await boxSecret(id, true)), e = await epochTag(id);
+    // n:1 ← رسالة حقيقية: الصندوق يوقظ هاتف الصديق (إن فعّل التنبيه الفوري)
+    netSend(frames.map((f) => ({ box, data: f, n: 1 })), () => cancelled.has(x.id)).then((ok) => run(async () => {
+      inFlight.delete(x.id);
+      // حُذفت وهي في الطريق: يخرج طلب الحذف الآن. أو أُعيد ضبط الجلسة: نرسلها بالجلسة الجديدة
+      if (x.deleted || !contacts[id] || e !== (await epochTag(id))) return flushSoon();
+      if (x.kind !== "TEXT") noteResult(x.id, ok);
+      if (ok && x.st === "P") { x.st = "S"; await saveMsgs(); }
+      refresh();
+    }));
   }
 
   async function sendIntro(id) {
@@ -442,7 +505,7 @@
     if (!c || !c.intro || inFlight.has("intro:" + id)) return;
     inFlight.add("intro:" + id);
     const s = await H.sealStatic(await staticKey(id), { n: me.name });
-    const ok = await relaySend([{ box: c.intro, data: JSON.stringify({ t: "intro", pub: b64(me.pub), ...s }) }]);
+    const ok = await netSend([{ box: c.intro, data: JSON.stringify({ t: "intro", pub: b64(me.pub), ...s }), n: 1 }], null, "s");
     inFlight.delete("intro:" + id);
     if (ok && contacts[id]) { contacts[id].intro = null; await saveContacts(); }
   }
@@ -452,6 +515,7 @@
     for (const x of msgs.filter((y) => y.out && y.st === "P")) await transmit(x);
     await flushGroupOut();
     await sharePresence();
+    if (outbox.length) flushOutbox();
   }
 
   // ---------- حذف لدى الجميع (مطابق لأندرويد 0.8.2) ----------
@@ -462,6 +526,7 @@
     if (!x || !canDeleteForAll(x)) return;
     if (x.kind !== "TEXT") await delKey("m:" + x.id);
     Object.assign(x, { body: "", kind: "TEXT", dur: 0, deleted: true });
+    cancelled.add(mid); // صورة كبيرة قيد الرفع: نوقف بقيتها
     gout = gout.filter((o) => o.m !== mid && o.m !== "edit:" + mid); // ما لم يخرج بعد لا يخرج أبداً
     await saveMsgs();
     let to, payload;
@@ -666,7 +731,9 @@
   }
   async function transmitGroup(o) {
     const key = o.m + ">" + o.to;
-    if (inFlight.has(key)) return;
+    if (inFlight.has(key) || !mayRetry(key)) return;
+    // الصورة نفسها ما زالت تخرج: طلب الحذف بعدها، حتى لا يصل قبلها فتظهر عند صديقك
+    if (o.m.startsWith("del:") && (inFlight.has(o.m.slice(4)) || inFlight.has(o.m.slice(4) + ">" + o.to))) return;
     let inners;
     if (o.p) { try { inners = [JSON.parse(o.p)]; } catch (e) { return dropOut(o); } }
     else {
@@ -685,15 +752,19 @@
     const frames = [];
     for (const inner of inners) frames.push(await sealFrame(o.to, inner));
     await saveRatchets();
-    const box = await boxId(await boxSecret(o.to, true));
-    const ok = await relaySend(frames.map((f) => ({ box, data: f })));
-    inFlight.delete(key);
-    if (ok) {
+    const box = await boxId(await boxSecret(o.to, true)), ep = await epochTag(o.to);
+    const real = o.p ? {} : { n: 1 }; // رسالة جروب حقيقية توقظ الهاتف؛ لا معلومات الجروب والحذف
+    netSend(frames.map((f) => ({ box, data: f, ...real })), () => cancelled.has(o.m)).then((ok) => run(async () => {
+      inFlight.delete(key);
       const e = gout.find((y) => y.m === o.m && y.to === o.to);
-      if (e) { e.s = true; await saveGout(); }
+      if (!e || !isKnown(o.to) || ep !== (await epochTag(o.to))) return flushSoon();
+      if (frames.length > 1) noteResult(key, ok);
+      if (!ok) return;
+      e.s = true; await saveGout();
       const x = msgs.find((y) => y.id === o.m);
       if (x && x.st === "P" && !gout.some((y) => y.m === o.m && !y.s)) { x.st = "S"; await saveMsgs(); }
-    }
+      refresh();
+    }));
   }
   async function dropOut(o) { gout = gout.filter((y) => !(y.m === o.m && y.to === o.to)); await saveGout(); }
   async function onGroupAck(from, id) {
@@ -758,6 +829,7 @@
         const mid = String(inner.id || "");
         if (!mid || mid.length > 64) return;
         await groupAck(from, gh, "del:" + mid);
+        if (incoming[gid + "|" + from + ":" + mid]) await dropPartial(gid + "|" + from + ":" + mid);
         if (g) await markDeleted(gid, mid, from);
         break;
       }
@@ -774,19 +846,16 @@
           const n = +inner.n;
           if (!["IMAGE", "VOICE"].includes(inner.kind) || !(n >= 1 && n <= MAX_CHUNKS)) return;
           if (msgs.some((x) => x.id === id)) return groupAck(from, gh, id);
-          incoming[gid + "|" + from + ":" + id] = { kind: inner.kind, ts: +inner.ts || Date.now(), dur: +inner.dur || 0, parts: new Array(n), got: 0 };
+          await beginIncoming(gid + "|" + from + ":" + id, { kind: inner.kind, ts: +inner.ts || Date.now(), dur: +inner.dur || 0, ttl: 0, parts: new Array(n), got: 0 });
         } else {
           const key = gid + "|" + from + ":" + id, inc = incoming[key];
           if (!inc) return;
-          const i = +inner.i;
-          if (!(i >= 0 && i < inc.parts.length) || inc.parts[i]) return;
-          try { inc.parts[i] = unb64(inner.d); } catch (e) { return; }
-          inc.got++;
-          if (inc.got === inc.parts.length) {
-            delete incoming[key];
-            await put("m:" + id, cat(...inc.parts));
+          const all = await addPart(key, +inner.i, inner.d);
+          if (all) {
+            await put("m:" + id, all);
             msgs.push({ id, peer: gid, out: false, body: "", ts: inc.ts, st: "R", kind: inc.kind, dur: inc.dur, exp: 0, from });
             await saveMsgs(); notify();
+            await dropPartial(key);
             await groupAck(from, gh, id);
           }
         }
@@ -797,6 +866,7 @@
 
   // ---------- الفحص الدوري ----------
   let polling = false, pollTimer = 0;
+  // صفحة صفحة (3 ميجا): نعالج ونحفظ، ثم نحذف من الصندوق، ثم التالية. التنزيل نفسه خارج الطابور فلا يؤخر الكتابة
   async function pollOnce() {
     if (!me || polling) return;
     polling = true;
@@ -804,29 +874,45 @@
       const plan = [];
       for (const id of knownPeers()) plan.push([hex(await boxSecret(id, false)), id]);
       plan.push([hex(me.introSecret), null]);
-      const got = await relayFetch(plan.map((p) => p[0]));
-      if (got) {
-        const acks = {};
-        for (const g of got.sort((a, b) => a.id - b.id)) {
-          const p = plan[g.i];
-          if (!p) continue;
-          (acks[p[0]] = acks[p[0]] || []).push(g.id);
-          let j; try { j = JSON.parse(g.data); } catch (e) { continue; }
-          if (p[1] === null) { if (j.t === "intro") await handleIntro(j); }
-          else if (isKnown(p[1])) await handleFrame(p[1], j);
-        }
+      const secrets = plan.map((p) => p[0]);
+      let after = 0, ok = false;
+      for (let round = 0; round < 60; round++) {
+        const r = await post("/v1/fetch", { secrets, after });
+        if (!r) break;
+        ok = true;
+        const got = (r.items || []).sort((a, b) => a.id - b.id), acks = {};
+        if (!got.length) break;
+        after = got[got.length - 1].id;
+        await run(async () => {
+          for (const g of got) {
+            const p = plan[g.i];
+            if (!p) continue;
+            (acks[p[0]] = acks[p[0]] || []).push(g.id);
+            try { // إطار تالف لا يجوز أن يوقف استلام بقية الرسائل
+              const j = JSON.parse(g.data);
+              if (p[1] === null) { if (j.t === "intro") await handleIntro(j); }
+              else if (isKnown(p[1])) await handleFrame(p[1], j);
+            } catch (e) { console.error(e); }
+          }
+          refresh();
+        });
         const items = Object.entries(acks).map(([secret, ids]) => ({ secret, ids }));
-        if (items.length) post("/v1/ack", { items });
-        await flushOnline();
+        if (items.length) await post("/v1/ack", { items });
+        if (!r.more) break;
       }
-    } finally { polling = false; }
+      if (ok) await run(flushOnline);
+    } catch (e) { console.error(e); } finally { polling = false; }
   }
   // أسرع والمحادثة مفتوحة أو خلال دقيقة بعد الإرسال (مثل أندرويد 0.8.2)
   const pollGap = () => (view.name === "chat" || Date.now() - lastSendAt < 60000 ? 2500 : 6000);
   function schedulePoll(delay) {
     clearTimeout(pollTimer);
     if (document.visibilityState !== "visible") return;
-    pollTimer = setTimeout(() => run(async () => { await pollOnce(); sweep(); refresh(); schedulePoll(pollGap()); }), delay);
+    pollTimer = setTimeout(async () => {
+      await pollOnce();
+      await run(async () => { sweep(); refresh(); });
+      schedulePoll(pollGap());
+    }, delay);
   }
 
   // ---------- عمليات المستخدم ----------
@@ -897,7 +983,8 @@
   async function removeFriend(id) {
     if (!contacts[id]) return;
     const inGroup = Object.values(groups).some((g) => !g.left && g.members.some((x) => x.id === id));
-    for (const x of msgs.filter((y) => y.peer === id)) if (x.kind !== "TEXT") await delKey("m:" + x.id);
+    for (const x of msgs.filter((y) => y.peer === id)) { if (inFlight.has(x.id)) cancelled.add(x.id); if (x.kind !== "TEXT") await delKey("m:" + x.id); }
+    for (const k of Object.keys(incoming)) if (k.startsWith(id + ":")) await dropPartial(k);
     msgs = msgs.filter((y) => y.peer !== id);
     delete contacts[id];
     for (const l of Object.values(lists)) if (l.members.includes(id)) lists[l.id] = { ...l, members: l.members.filter((x) => x !== id) };
@@ -1024,13 +1111,14 @@
     if (s === lastSig) return;
     if (view.name === "chat" && contacts[view.id] && $(".chat") && $(".chat").dataset.id === view.id ||
         view.name === "chat" && (groups[view.id] || lists[view.id]) && $(".chat") && $(".chat").dataset.id === view.id && $(".chat").dataset.v === convSig(view.id)) {
-      const box = $(".msgs");
-      const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-      box.replaceChildren(...chatList(view.id).map(bubble));
+      const box = $(".msgs"), nodes = chatList(view.id).map(bubbleNode), top = box.scrollTop;
+      const same = nodes.length === box.children.length && nodes.every((n, i) => n === box.children[i]);
+      if (bottom) stick = true;
+      if (!same) { const keep = stick; box.replaceChildren(...nodes); stick = keep; box.scrollTop = top; }
       const c = convOf(view.id), ban = $(".chat .banner.soft");
       if (ban && contacts[view.id]) ban.textContent = c.ttl ? t.ttlBanner(t.ttlNames[c.ttl] || c.ttl + "s") : "";
       if (ban && contacts[view.id]) ban.hidden = !c.ttl;
-      if (atBottom || bottom) box.scrollTop = box.scrollHeight;
+      toEnd();
       c.read = Date.now();
       lastSig = s; notify();
       return;
@@ -1046,7 +1134,7 @@
   function render(scrollEnd) {
     const app = $("#app");
     const keepScroll = view.name === "chat" && !scrollEnd && $(".msgs") ? $(".msgs").scrollTop : null;
-    const atBottom = $(".msgs") ? $(".msgs").scrollHeight - $(".msgs").scrollTop - $(".msgs").clientHeight < 60 : true;
+    const wasEnd = scrollEnd || keepScroll === null || stick;
     const active = document.activeElement && document.activeElement.id;
     app.replaceChildren(!me ? onboarding()
       : view.name === "chat" && convOf(view.id) ? chat(view.id)
@@ -1055,7 +1143,8 @@
       : view.name === "settings" ? settings() : home());
     if (view.name === "chat") {
       const box = $(".msgs");
-      if (box) box.scrollTop = scrollEnd || atBottom ? box.scrollHeight : keepScroll;
+      stick = wasEnd;
+      if (box) box.scrollTop = stick ? box.scrollHeight : keepScroll;
       convOf(view.id) && (convOf(view.id).read = Date.now());
       if (active === "composer") { const c = $("#composer"); c && (c.focus(), c.setSelectionRange(c.value.length, c.value.length)); }
     }
@@ -1120,6 +1209,9 @@
       : el("p", { class: "muted" }, t.noFriends);
     dialog(t.friends, body, [[t.close]]);
   }
+  // المحادثة عند آخرها تبقى عند آخرها حتى بعد أن تكتمل الصور وتزيد الطول
+  let stick = true;
+  const toEnd = () => { const box = $(".msgs"); if (box && stick) box.scrollTop = box.scrollHeight; };
   const chatList = (id) => msgs.filter((x) => x.peer === id).sort((a, b) => a.ts - b.ts);
   const lastTs = (id) => { const l = msgs.filter((x) => x.peer === id).pop(); return l ? l.ts : 0; };
 
@@ -1168,8 +1260,11 @@
     const file = el("input", { type: "file", accept: "image/*", hidden: true });
     file.addEventListener("change", () => {
       const f = file.files[0]; file.value = ""; if (!f) return;
+      // الجودة الأصلية تُرسل نسخة لكل عضو: لا نعرضها للمجموعات الكبيرة
+      const many = groups[id] ? groups[id].members.length - 1 : lists[id] ? lists[id].members.length : 1;
       const go = (hd) => run(async () => { const b = await compressImage(f, hd); await sendMedia(id, "IMAGE", b); refresh(true); });
-      dialog(t.imgQuality, el("p", { class: "muted small" }, t.imgNote), [[t.cancel], [t.imgHd, () => go(true)], [t.imgNormal, () => go(false), "primary"]]);
+      if (many > 5) go(false);
+      else dialog(t.imgQuality, el("p", { class: "muted small" }, t.imgNote), [[t.cancel], [t.imgHd, () => go(true)], [t.imgNormal, () => go(false), "primary"]]);
     });
 
     const back = el("button", { class: "icon", "aria-label": "back", onclick: () => { view = { name: "home" }; render(); } }, lang === "ar" ? "→" : "←");
@@ -1202,7 +1297,7 @@
     return el("div", { class: "screen chat", "data-id": id, "data-v": convSig(id) }, header,
       c ? el("div", { class: "banner soft", hidden: !c.ttl }, c.ttl ? t.ttlBanner(t.ttlNames[c.ttl] || c.ttl + "s") : "")
         : el("div", { class: "banner soft" }, g ? t.groupNote : t.listNote),
-      el("div", { class: "msgs" }, list.map(bubble)),
+      el("div", { class: "msgs", onscroll: (e) => { const b = e.target; stick = b.scrollHeight - b.scrollTop - b.clientHeight < 60; } }, list.map(bubbleNode)),
       bar, composer);
   }
 
@@ -1286,7 +1381,6 @@
     dialog(null, el("p", {}, t.delForAllQ), [[t.cancel], [t.delForAll, () => run(async () => { await deleteForAll(x.id); refresh(); }), "danger"]]);
   }
   function bubble(x) {
-    const status = x.out && !x.deleted ? (x.st === "D" ? "✓✓" : x.st === "S" ? "✓" : "🕓") : "";
     const canDel = canDeleteForAll(x);
     let content;
     if (x.deleted) content = el("div", { class: "txt deleted" }, "🚫 " + t.msgDeleted);
@@ -1295,7 +1389,7 @@
       const holder = el("div", { class: "media" });
       mediaUrl(x).then((u) => {
         if (!u) return;
-        if (x.kind === "IMAGE") holder.append(el("img", { src: u, alt: t.photo, onclick: (e) => { e.stopPropagation();
+        if (x.kind === "IMAGE") holder.append(el("img", { src: u, alt: t.photo, onload: toEnd, onclick: (e) => { e.stopPropagation();
           dialog(null, el("img", { src: u, class: "full" }), canDel ? [[t.delForAll, () => askDeleteForAll(x), "text danger-text"], [t.close]] : [[t.close]]); } }));
         else holder.append(el("audio", { src: u, controls: true, preload: "metadata", onclick: (e) => e.stopPropagation() }));
       });
@@ -1304,7 +1398,21 @@
     const sender = x.peer && x.peer.startsWith("G:") && !x.out ? el("div", { class: "who" }, memberName(x.peer, x.from)) : null;
     const tap = canDel || canReply(x);
     return el("div", { class: "b " + (x.out ? "out" : "in") + (tap ? " tappable" : ""), "data-mid": x.id, onclick: tap ? () => msgMenu(x) : null }, sender, content,
-      el("div", { class: "meta" }, (x.ed && !x.deleted ? t.edited + " · " : "") + (x.exp ? "⏱ " : "") + fmtTime(x.ts) + " " + status));
+      el("div", { class: "meta" }, metaText(x)));
+  }
+  function metaText(x) {
+    const status = x.out && !x.deleted ? (x.st === "D" ? "✓✓" : x.st === "S" ? "✓" : "🕓") : "";
+    return (x.ed && !x.deleted ? t.edited + " · " : "") + (x.exp ? "⏱ " : "") + fmtTime(x.ts) + " " + status;
+  }
+  // نعيد استخدام الفقاعة إن لم يتغير محتواها: لا تومض الصور ولا يتوقف الصوت ولا تقفز المحادثة مع كل تحديث
+  const bubbles = new Map();
+  function bubbleNode(x) {
+    const s = JSON.stringify([lang, x.kind, x.deleted, x.body, x.re, canDeleteForAll(x), canReply(x), x.from ? memberName(x.peer, x.from) : "", x.re ? memberName(x.peer, x.re.f) : ""]);
+    let c = bubbles.get(x.id);
+    if (!c || c.s !== s) { c = { s, node: bubble(x) }; bubbles.set(x.id, c); }
+    const m = c.node.querySelector(".meta"), txt = metaText(x);
+    if (m.textContent !== txt) m.textContent = txt;
+    return c.node;
   }
 
   function ttlDialog(id) {
@@ -1371,12 +1479,16 @@
       const pr = (await get("pres")) || {};
       presToken = /^[0-9a-f]{64}$/.test(pr.t || "") ? pr.t : "";
       presSent = Array.isArray(pr.s) ? pr.s : [];
+      await loadPartials();
       sweep();
     }
     render();
     processPending();
     window.addEventListener("hashchange", handleHash);
-    document.addEventListener("visibilitychange", () => { schedulePoll(100); heartbeat(); seenLoop(); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") flushOutbox(); // تأكيدات لم تخرج بعد
+      schedulePoll(100); heartbeat(); seenLoop();
+    });
     window.addEventListener("online", () => { online = true; render(); schedulePoll(100); });
     window.addEventListener("offline", () => { online = false; render(); });
     setInterval(() => { sweep(); }, 30000);
