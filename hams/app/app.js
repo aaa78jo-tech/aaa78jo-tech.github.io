@@ -34,7 +34,7 @@
       offline: "لا اتصال بالإنترنت — ستُرسل الرسائل عند عودة الاتصال",
       name: "الاسم", myId: "معرّفي", lang: "اللغة",
       about: "النسخة للويب تعمل عبر الإنترنت فقط (صندوق البريد الأعمى). الرسائل مشفّرة على جهازك قبل خروجها، والخادم لا يرى إلا بيانات مشفّرة تُحذف بعد الاستلام أو 14 يوماً.",
-      notes: "ملاحظات مهمة:\n• افتح التطبيق لتستلم الرسائل (لا إشعارات في نسخة الويب).\n• حذف بيانات Safari يحذف حسابك ورسائلك نهائياً.\n• صديقك على أندرويد يجب أن يفعّل «التواصل عبر الإنترنت» في همس.",
+      notes: "ملاحظات مهمة:\n• تُستلم الرسائل عند فتح التطبيق. فعّل الإشعارات لتعرف بوصولها.\n• حذف بيانات Safari يحذف حسابك ورسائلك نهائياً.\n• صديقك على أندرويد يجب أن يفعّل «التواصل عبر الإنترنت» في همس.",
       wipe: "حذف حسابي من هذا الجهاز", wipeQ: "سيُحذف حسابك وكل الأصدقاء والرسائل نهائياً. متأكد؟",
       privacy: "سياسة الخصوصية", unsupported: "متصفحك لا يدعم التشفير المطلوب. استخدم Safari أو Chrome حديثاً.",
       newMsg: "رسالة جديدة", unverified: "أُضيف برابط", resetNote: "",
@@ -55,7 +55,11 @@
       reply: "رد", edit: "تعديل", edited: "معدّلة", editingMsg: "تعديل الرسالة", voiceShort: "🎤 رسالة صوتية", msgActions: "الرسالة",
       onlineNow: "متصل الآن", lastSeen: (x) => `آخر ظهور ${x}`, today: "اليوم", yesterday: "أمس",
       presTitle: "إظهار حالة الاتصال", presOn: "أصدقاؤك يرون متى تكون متصلاً، وأنت ترى حالتهم",
-      presOff: "مخفية — ولن ترى حالة أصدقائك أيضاً", on: "تشغيل", off: "إيقاف",
+      presOff: "مخفية — ولن ترى حالة أصدقائك أيضاً", on: "مفعّل", off: "متوقف",
+      nTitle: "الإشعارات", nOn: "مفعّلة: يصلك تنبيه عند وصول رسالة، بلا اسم ولا نص", nOff: "متوقفة: لن تعرف بوصول رسالة والصفحة مغلقة",
+      nBlocked: "منعها المتصفح. اسمح بها من إعدادات الموقع", nIos: "على آيفون: أضف همس إلى الشاشة الرئيسية أولاً، ثم فعّلها من هنا",
+      nNone: "متصفحك لا يدعم الإشعارات", nFail: "تعذّر تفعيل الإشعارات الآن. حاول مرة أخرى", nDone: "تم تفعيل الإشعارات",
+      nCard: "فعّل الإشعارات لتعرف بوصول الرسائل حتى والصفحة مغلقة.", enable: "تفعيل", hide: "إخفاء",
     },
     en: {
       app: "Whispers", tagline: "End-to-end encrypted chat. No phone number, no account.",
@@ -81,7 +85,7 @@
       offline: "Offline — messages will be sent when you’re back online",
       name: "Name", myId: "My ID", lang: "Language",
       about: "The web version works online only (blind mailbox). Messages are encrypted on your device before they leave; the server only sees encrypted data, deleted on delivery or after 14 days.",
-      notes: "Good to know:\n• Open the app to receive messages (no notifications on the web version).\n• Clearing Safari data deletes your account and messages for good.\n• Your Android friend must turn on “Online messaging” in Whispers.",
+      notes: "Good to know:\n• Messages are received when you open the app. Turn on notifications to know when they arrive.\n• Clearing Safari data deletes your account and messages for good.\n• Your Android friend must turn on “Online messaging” in Whispers.",
       wipe: "Delete my account from this device", wipeQ: "Your account, friends and messages will be deleted for good. Sure?",
       privacy: "Privacy policy", unsupported: "Your browser lacks the required encryption. Use a recent Safari or Chrome.",
       newMsg: "New message", unverified: "Added by link", resetNote: "",
@@ -103,6 +107,10 @@
       onlineNow: "Online now", lastSeen: (x) => `Last seen ${x}`, today: "today", yesterday: "yesterday",
       presTitle: "Show when I’m online", presOn: "Friends see when you’re online, and you see theirs",
       presOff: "Hidden — you won’t see your friends’ status either", on: "On", off: "Off",
+      nTitle: "Notifications", nOn: "On: you’re alerted when a message arrives, with no name or text", nOff: "Off: you won’t know when a message arrives while the page is closed",
+      nBlocked: "Blocked by the browser. Allow them in the site settings", nIos: "On iPhone: add Whispers to your Home Screen first, then turn them on here",
+      nNone: "Your browser doesn’t support notifications", nFail: "Couldn’t turn on notifications right now. Try again", nDone: "Notifications are on",
+      nCard: "Turn on notifications to know when messages arrive, even when the page is closed.", enable: "Turn on", hide: "Hide",
     },
   };
   let lang = (localStorage.getItem("lang") || (navigator.language || "en").slice(0, 2)) === "ar" ? "ar" : "en";
@@ -112,6 +120,7 @@
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     document.title = t.app;
+    put("lang", lang).catch(() => {}); // يقرؤها sw.js لنص الإشعار
   }
 
   // ---------- التخزين (IndexedDB) ----------
@@ -634,6 +643,65 @@
   function flushSoon() { clearTimeout(flushTimer); flushTimer = setTimeout(() => run(async () => { await flushOnline(); refresh(); }), 50); }
 
 
+  // ---------- الإشعارات (v0.9.4) ----------
+  // المتصفح يعطينا عنوان تنبيه من خدمته (Google أو Apple أو Mozilla)، ونسجّله لصناديقنا لدى الصندوق.
+  // عند وصول رسالة تصل نبضة فارغة بلا محتوى، ويُظهر sw.js «لديك رسالة جديدة» بلا اسم ولا نص.
+  let pushOn = localStorage.getItem("push") === "1", pushAt = 0;
+  const pushState = () => !("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)
+    ? (isIos() && !standalone() ? "ios" : "none")
+    : Notification.permission === "denied" ? "blocked" : pushOn && Notification.permission === "granted" ? "on" : "off";
+  const swReg = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 8000))]);
+  async function enablePush() { // يُستدعى مباشرة من ضغطة الزر (شرط المتصفحات لطلب الإذن)
+    let perm = "denied";
+    try { perm = await Notification.requestPermission(); } catch (e) {}
+    toast(perm !== "granted" ? t.nBlocked : (await subscribePush()) ? t.nDone : t.nFail);
+    render();
+  }
+  async function subscribePush() {
+    try {
+      const reg = await swReg();
+      const r = await fetch(RELAY + "/v1/vapid", { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+      if (!r.ok) return false;
+      const key = H.unb64url((await r.json()).k);
+      let sub = await reg.pushManager.getSubscription();
+      const old = sub && sub.options && sub.options.applicationServerKey;
+      if (old && hex(new Uint8Array(old)) !== hex(key)) { await sub.unsubscribe(); sub = null; } // مفتاح الخادم تغيّر
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      if (!(await registerPush(sub, true))) return false;
+      pushOn = true; localStorage.setItem("push", "1");
+      return true;
+    } catch (e) { console.error(e); return false; }
+  }
+  // يسجّل إن تغيّر العنوان أو قائمة الأصدقاء، أو مرّ يوم
+  async function registerPush(sub, force) {
+    const secrets = [];
+    for (const id of knownPeers()) secrets.push(hex(await boxSecret(id, false)));
+    secrets.push(hex(me.introSecret));
+    const s = hex(await sha256(enc.encode(sub.endpoint + "|" + secrets.slice().sort().join())));
+    const last = (await get("push")) || {};
+    if (!force && last.sig === s && Date.now() - last.at < 86400000) return true;
+    const r = await post("/v1/push", { secrets: secrets.slice(-400), t: sub.endpoint, old: last.ep && last.ep !== sub.endpoint ? last.ep : "" });
+    if (!r || !r.ok) return false;
+    await put("push", { sig: s, at: Date.now(), ep: sub.endpoint });
+    return true;
+  }
+  async function syncPush() {
+    if (!me || pushState() !== "on" || Date.now() - pushAt < 10000) return;
+    pushAt = Date.now();
+    try {
+      const sub = await (await swReg()).pushManager.getSubscription();
+      // ألغاه المتصفح والإذن ما زال موجوداً: نشترك من جديد (وإن فشل نحاول بعد 10 دقائق)
+      if (!(sub ? await registerPush(sub, false) : await subscribePush())) pushAt = Date.now() + 600000;
+    } catch (e) { pushAt = Date.now() + 600000; }
+  }
+  async function disablePush() {
+    pushOn = false; localStorage.removeItem("push");
+    let ep = ((await get("push")) || {}).ep || "";
+    try { const sub = await (await swReg()).pushManager.getSubscription(); if (sub) { ep = ep || sub.endpoint; await sub.unsubscribe(); } } catch (e) {}
+    if (ep) await post("/v1/push", { secrets: [], t: "", old: ep });
+    await delKey("push");
+  }
+
   // ---------- الجروبات وقوائم البث (مطابق لأندرويد 0.7) ----------
   const newConvId = (p) => p + hex(H.rand(16));
   const memberOfContact = (c) => ({ id: c.id, name: c.name, pub: c.pub });
@@ -900,7 +968,7 @@
         if (items.length) await post("/v1/ack", { items });
         if (!r.more) break;
       }
-      if (ok) await run(flushOnline);
+      if (ok) { await run(flushOnline); syncPush(); }
     } catch (e) { console.error(e); } finally { polling = false; }
   }
   // أسرع والمحادثة مفتوحة أو خلال دقيقة بعد الإرسال (مثل أندرويد 0.8.2)
@@ -1095,8 +1163,10 @@
   const unread = (id) => msgs.filter((x) => x.peer === id && !x.out && x.ts > ((convOf(id) || {}).read || 0)).length;
   const initial = (n) => (n || "?").trim().charAt(0).toUpperCase();
 
+  // المحادثة مفتوحة أمام المستخدم فعلاً (وليست في صفحة مخفية)
+  const seeing = (id) => view.name === "chat" && view.id === id && document.visibilityState === "visible";
   function notify() {
-    const n = [...Object.keys(contacts), ...Object.keys(groups)].reduce((s, id) => s + (view.name === "chat" && view.id === id ? 0 : unread(id)), 0) + requests.length;
+    const n = [...Object.keys(contacts), ...Object.keys(groups)].reduce((s, id) => s + (seeing(id) ? 0 : unread(id)), 0) + requests.length;
     document.title = (n ? `(${n}) ` : "") + t.app;
     try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {}
   }
@@ -1119,7 +1189,7 @@
       if (ban && contacts[view.id]) ban.textContent = c.ttl ? t.ttlBanner(t.ttlNames[c.ttl] || c.ttl + "s") : "";
       if (ban && contacts[view.id]) ban.hidden = !c.ttl;
       toEnd();
-      c.read = Date.now();
+      if (seeing(view.id)) c.read = Date.now();
       lastSig = s; notify();
       return;
     }
@@ -1145,7 +1215,7 @@
       const box = $(".msgs");
       stick = wasEnd;
       if (box) box.scrollTop = stick ? box.scrollHeight : keepScroll;
-      convOf(view.id) && (convOf(view.id).read = Date.now());
+      if (convOf(view.id) && seeing(view.id)) convOf(view.id).read = Date.now();
       if (active === "composer") { const c = $("#composer"); c && (c.focus(), c.setSelectionRange(c.value.length, c.value.length)); }
     }
     lastSig = sig();
@@ -1171,6 +1241,9 @@
         el("button", { class: "icon", "aria-label": t.settings, onclick: () => { view = { name: "settings" }; render(); } }, "⚙︎")),
       !online ? el("div", { class: "banner" }, t.offline) : null,
       isIos() && !standalone() ? el("div", { class: "hint" }, el("b", {}, t.installTitle), el("p", {}, t.installIos)) : null,
+      pushState() === "off" && localStorage.getItem("pushHide") !== "1" && (requests.length || Object.keys(contacts).length) ? el("div", { class: "hint" }, el("p", {}, t.nCard),
+        el("div", { class: "row" }, el("button", { class: "text", onclick: enablePush }, t.enable),
+          el("button", { class: "text muted", onclick: () => { localStorage.setItem("pushHide", "1"); render(); } }, t.hide))) : null,
       el("div", { class: "actions" },
         el("button", { class: "primary", onclick: showMyLink }, t.myLink),
         el("button", { class: "ghost", onclick: showAddLink }, t.addLink)),
@@ -1424,6 +1497,7 @@
   }
 
   function settings() {
+    const ps = pushState();
     return el("div", { class: "screen" },
       el("header", {},
         el("button", { class: "icon", onclick: () => { view = { name: "home" }; render(); } }, lang === "ar" ? "→" : "←"),
@@ -1433,11 +1507,15 @@
         el("div", { class: "kv" }, el("span", { class: "muted" }, t.myId), el("code", {}, me.id)),
         el("div", { class: "kv" }, el("div", {}, el("div", {}, t.presTitle), el("div", { class: "muted small" }, showPresence ? t.presOn : t.presOff)),
           el("button", { class: (showPresence ? "primary" : "ghost") + " small", onclick: () => run(async () => { await setPresence(!showPresence); render(); }) }, showPresence ? t.on : t.off)),
+        el("div", { class: "kv" }, el("div", {}, el("div", {}, t.nTitle), el("div", { class: "muted small" }, { on: t.nOn, off: t.nOff, blocked: t.nBlocked, ios: t.nIos, none: t.nNone }[ps])),
+          ps === "on" || ps === "off" ? el("button", { class: (ps === "on" ? "primary" : "ghost") + " small", onclick: () => (ps === "on" ? disablePush().then(() => render()) : enablePush()) }, ps === "on" ? t.on : t.enable) : null),
         el("div", { class: "kv" }, el("span", { class: "muted" }, t.lang),
           el("button", { class: "ghost small", onclick: () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("lang", lang); applyLang(); render(); } }, lang === "ar" ? "English" : "العربية"))),
       el("div", { class: "card" }, el("p", {}, t.about), el("p", { class: "pre muted" }, t.notes),
         el("a", { href: "../../hams-privacy.html", target: "_blank", rel: "noopener" }, t.privacy)),
-      el("button", { class: "danger block", onclick: () => dialog(null, el("p", {}, t.wipeQ), [[t.cancel], [t.del, async () => { await clearAll(); location.replace(location.pathname); }, "danger"]]) }, t.wipe));
+      el("button", { class: "danger block", onclick: () => dialog(null, el("p", {}, t.wipeQ), [[t.cancel], [t.del, async () => {
+        await Promise.race([disablePush().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
+        await clearAll(); location.replace(location.pathname); }, "danger"]]) }, t.wipe));
   }
 
   // ---------- رابط إضافة مفتوح من صفحة الدعوة ----------
@@ -1487,13 +1565,28 @@
     window.addEventListener("hashchange", handleHash);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState !== "visible") flushOutbox(); // تأكيدات لم تخرج بعد
+      else {
+        if (view.name === "chat" && convOf(view.id)) convOf(view.id).read = Date.now();
+        notify(); clearNotifs();
+      }
       schedulePoll(100); heartbeat(); seenLoop();
     });
     window.addEventListener("online", () => { online = true; render(); schedulePoll(100); });
     window.addEventListener("offline", () => { online = false; render(); });
     setInterval(() => { sweep(); }, 30000);
     if (me) { await ensurePresToken(); flushSoon(); schedulePoll(100); heartbeat(); }
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+      // وصلت نبضة والصفحة موجودة (ولو في الخلفية): نجلب الرسالة الآن
+      navigator.serviceWorker.addEventListener("message", (e) => {
+        if (e.data && e.data.t === "poll") pollOnce().then(() => run(async () => { sweep(); refresh(); }));
+      });
+      clearNotifs();
+    }
+  }
+  function clearNotifs() {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.getRegistration().then((r) => r && r.getNotifications && r.getNotifications()).then((l) => (l || []).forEach((n) => n.close())).catch(() => {});
   }
   boot();
 })();
