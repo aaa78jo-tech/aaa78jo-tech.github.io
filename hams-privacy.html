@@ -28,7 +28,7 @@
 
 <section id="ar">
   <h1>سياسة الخصوصية لتطبيق «همس»</h1>
-  <p class="muted">آخر تحديث: 26 ديسمبر 2026 · الناشر: JoTech Apps</p>
+  <p class="muted">آخر تحديث: 27 ديسمبر 2026 · الناشر: JoTech Apps</p>
 
   <p>«همس» تطبيق محادثة يعمل مباشرة من هاتف إلى هاتف عبر البلوتوث والواي فاي المباشر، مع خيار اختياري للتواصل عبر الإنترنت من خلال «صندوق بريد أعمى». لا نستطيع في أي حال رؤية رسائلك أو جهات اتصالك.</p>
 
@@ -58,9 +58,9 @@
     <li><strong>البلوتوث والأجهزة القريبة والواي فاي:</strong> للعثور على هواتف أصدقائك القريبة والاتصال بها.</li>
     <li><strong>الموقع (في إصدارات Android 12 وما قبلها فقط):</strong> يشترطه نظام Android للبحث عن أجهزة البلوتوث. التطبيق لا يقرأ موقعك ولا يحفظه.</li>
     <li><strong>الكاميرا:</strong> لمسح رمز QR الخاص بصديقك فقط. لا تُلتقط أو تُحفظ أي صور.</li>
-    <li><strong>الميكروفون:</strong> يُستخدم فقط أثناء تسجيلك رسالة صوتية بنفسك. التسجيل يُرسل مشفّراً إلى صديقك فقط.</li>
+    <li><strong>الميكروفون:</strong> يُستخدم فقط أثناء تسجيلك رسالة صوتية بنفسك، أو أثناء مكالمة صوتية بدأتها أو رددت عليها. الصوت يصل مشفّراً إلى صديقك فقط.</li>
     <li><strong>الصور:</strong> تختار الصورة بنفسك من منتقي الصور في النظام، ولا يطلب التطبيق صلاحية الوصول إلى معرض صورك. تُزال بيانات الصورة المخفية (مثل الموقع) قبل إرسالها.</li>
-    <li><strong>الإشعارات والخدمة في الخلفية:</strong> عند وصول رسالة يُظهر التطبيق إشعاراً باسم المرسل فقط دون نص الرسالة. وأثناء تشغيلك «الظهور» يعمل في الخلفية ليستقبل رسائل القريبين.</li>
+    <li><strong>الإشعارات والخدمة في الخلفية:</strong> عند وصول رسالة يُظهر التطبيق إشعاراً باسم المرسل فقط دون نص الرسالة. وأثناء تشغيلك «الظهور» يعمل في الخلفية ليستقبل رسائل القريبين. وعند ورود مكالمة تظهر شاشة الرنين باسم المتصل، حتى فوق شاشة القفل، ويبقى إشعار ظاهر طوال المكالمة.</li>
     <li><strong>الإنترنت:</strong> يُستخدم فقط إذا فعّلت «التواصل عبر الإنترنت»، لإرسال واستلام الرسائل المشفّرة من صندوق البريد الأعمى (كل 15 دقيقة تقريباً في الخلفية، أو فوراً مع ميزة «وصول فوري للرسائل»).</li>
   </ul>
 
@@ -84,6 +84,13 @@
   <p>إذا كنت تستخدم التواصل عبر الإنترنت، يطلب التطبيق من Google (خدمة Firebase Cloud Messaging) رمز تنبيه عشوائياً لهاتفك، ويحفظه في صندوق البريد مع أرقام صناديقك العشوائية. عندما تصلك رسالة، يطلب الصندوق من Google إيقاظ هاتفك بنبضة فارغة: بلا نص ولا اسم ولا رقم صندوق. بعدها يجلب التطبيق الرسالة المشفّرة بنفسه ويفكّها على هاتفك. فتعرف Google أن هاتفك استلم نبضة من همس ومتى، ولا تعرف من راسلك ولا ماذا كتب.</p>
   <p>لا نستخدم Google Analytics، ولا نربط هذا الرمز باسم أو رقم. يمكنك إيقاف الميزة من «هويتي» ← «وصول فوري للرسائل»، فيُلغى الرمز ويُحذف من صندوق البريد. ويُحذف أيضاً تلقائياً إذا لم يتجدد خلال 60 يوماً.</p>
 
+  <h2>المكالمات الصوتية</h2>
+  <p>المكالمات بين الأصدقاء فقط، وتحتاج «التواصل عبر الإنترنت». ينتقل الصوت مشفّراً (WebRTC / DTLS-SRTP) مباشرة بين الجهازين، وتُتبادل مفاتيحه داخل محادثتكما المشفّرة من طرف لطرف. لا نسجّل المكالمات ولا نسمعها ولا نحفظ سجلاً لها؛ سجل المكالمات يبقى على جهازك فقط.</p>
+  <ul>
+    <li><strong>عنوان IP:</strong> لأن الاتصال مباشر، يمكن لجهاز كل طرف أن يرى عنوان IP للطرف الآخر أثناء المكالمة. لذلك يذكّرك التطبيق بهذا قبل أول مكالمة.</li>
+    <li><strong>خادم Cloudflare المساعد:</strong> عند بدء المكالمة يسأل جهازك خادم STUN من Cloudflare عن عنوانه على الإنترنت ليتمكن الجهازان من الالتقاء. وإذا منعت الشبكة الاتصال المباشر، قد يمر الصوت عبر خادم تمرير (TURN) من Cloudflare، ويبقى مشفّراً ولا تستطيع Cloudflare سماعه.</li>
+  </ul>
+
   <h2>حذف الرسائل</h2>
   <p>يمكنك حذف رسالة من هاتفك فقط، أو حذف رسالتك «لدى الجميع»، فيُرسل التطبيق أمر حذف مشفّراً لهواتف المستلمين لتُحذف منها (إن كانت نسختهم تدعم ذلك). لا يمنع هذا أحداً من حفظ لقطة شاشة قبل الحذف.</p>
 
@@ -106,7 +113,7 @@
 
 <section id="en" class="en" dir="ltr" lang="en">
   <h1>Hams Privacy Policy</h1>
-  <p class="muted">Last updated: December 26, 2026 · Publisher: JoTech Apps</p>
+  <p class="muted">Last updated: December 27, 2026 · Publisher: JoTech Apps</p>
 
   <p>Hams is a chat app that works directly from phone to phone over Bluetooth and Wi-Fi Direct, with an optional Internet mode through a “blind mailbox”. In every case we cannot see your messages or your contacts.</p>
 
@@ -136,9 +143,9 @@
     <li><strong>Bluetooth, Nearby devices and Wi-Fi:</strong> to find your friends' phones nearby and connect to them.</li>
     <li><strong>Location (Android 12 and older only):</strong> required by Android to scan for Bluetooth devices. The app never reads or stores your location.</li>
     <li><strong>Camera:</strong> only to scan your friend's QR code. No photos are taken or saved.</li>
-    <li><strong>Microphone:</strong> used only while you record a voice message yourself. The recording is sent, encrypted, only to your friend.</li>
+    <li><strong>Microphone:</strong> used only while you record a voice message yourself, or during a voice call you started or answered. The audio goes, encrypted, only to your friend.</li>
     <li><strong>Photos:</strong> you pick a photo yourself in the system photo picker; the app does not ask for access to your gallery. Hidden photo data (such as location) is removed before sending.</li>
-    <li><strong>Notifications and background service:</strong> when a message arrives, the app shows a notification with the sender’s name only, never the message text. While “Visible” is on, it runs in the background to receive messages from friends nearby.</li>
+    <li><strong>Notifications and background service:</strong> when a message arrives, the app shows a notification with the sender’s name only, never the message text. While “Visible” is on, it runs in the background to receive messages from friends nearby. For an incoming call, a ringing screen shows the caller’s name, also over the lock screen, and a notification stays visible for the whole call.</li>
     <li><strong>Internet:</strong> used only if you turn on “Internet messaging”, to send and receive encrypted messages through the blind mailbox (about every 15 minutes in the background, or right away with “Instant messages”).</li>
   </ul>
 
@@ -161,6 +168,13 @@
   <h2>Instant messages (optional)</h2>
   <p>If you use Internet messaging, the app asks Google (Firebase Cloud Messaging) for a random notification token for your phone and stores it in the mailbox next to your random mailbox numbers. When a message arrives for you, the mailbox asks Google to wake your phone with an empty signal: no text, no name, no mailbox number. The app then fetches the encrypted message itself and decrypts it on your phone. Google can see that your phone received a signal from Whispers and when, but not who wrote to you or what they wrote.</p>
   <p>We don’t use Google Analytics, and we never link this token to a name or number. You can turn the feature off in “My identity” → “Instant messages”: the token is cancelled and removed from the mailbox. It is also deleted automatically if it isn’t renewed for 60 days.</p>
+
+  <h2>Voice calls</h2>
+  <p>Calls are between friends only and need “Internet messaging”. The audio travels encrypted (WebRTC / DTLS-SRTP) directly between the two devices, and its keys are exchanged inside your end-to-end encrypted chat. We don’t record calls, can’t hear them and keep no log of them; the call history stays on your device only.</p>
+  <ul>
+    <li><strong>IP address:</strong> because the connection is direct, each person’s device can see the other’s IP address during a call. The app reminds you of this before your first call.</li>
+    <li><strong>Cloudflare helper servers:</strong> when a call starts, your device asks a Cloudflare STUN server for its own Internet address so the two devices can find each other. If a network blocks direct connections, the audio may pass through a Cloudflare relay (TURN) server; it stays encrypted and Cloudflare cannot hear it.</li>
+  </ul>
 
   <h2>Deleting messages</h2>
   <p>You can delete a message from your phone only, or delete your own message "for everyone": the app sends an encrypted delete command to the recipients' phones so it is removed there too (if their version supports it). This cannot stop someone from taking a screenshot before it is deleted.</p>

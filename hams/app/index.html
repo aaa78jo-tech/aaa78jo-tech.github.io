@@ -62,6 +62,8 @@ input, textarea { font:inherit; color:var(--ink); background:var(--card); border
 input:focus, textarea:focus { border-color:var(--accent); }
 .chat { overflow:hidden; }
 .msgs { flex:1; overflow-y:auto; padding:12px 10px; display:flex; flex-direction:column; gap:6px; overscroll-behavior:contain; }
+.msgs > :first-child { margin-top:auto; }
+.kb .screen { padding-bottom:0; }
 .b { max-width:80%; padding:8px 12px 4px; border-radius:16px; box-shadow:0 1px 1px rgba(0,0,0,.06); }
 .b.out { align-self:flex-end; background:var(--out); border-end-end-radius:4px; }
 .b.in { align-self:flex-start; background:var(--in); border-end-start-radius:4px; }
@@ -83,6 +85,19 @@ input:focus, textarea:focus { border-color:var(--accent); }
 .phr .add { color:var(--accent); font-weight:700; }
 .phr-row { display:flex; align-items:center; }
 .phr-row .icon { font-size:15px; }
+.call-full { position:fixed; inset:0; z-index:30; background:#0c3a31; color:#fff; display:flex; flex-direction:column; align-items:center; text-align:center; padding:24px 24px calc(20px + env(safe-area-inset-bottom)); }
+.call-av { width:112px; height:112px; border-radius:50%; background:#13896f; display:grid; place-items:center; font-size:48px; font-weight:700; flex:none; }
+.call-full h2 { font-size:26px; margin:18px 0 6px; max-width:100%; }
+.call-full p { color:#9cc9bc; margin:14px 0 0; }
+.call-line { color:#bfe6da; font-size:18px; font-variant-numeric:tabular-nums; }
+.call-row { display:flex; justify-content:space-evenly; width:100%; max-width:380px; min-height:106px; }
+.call-b { display:flex; flex-direction:column; align-items:center; gap:8px; font-size:13px; min-width:84px; }
+.call-b button { width:72px; height:72px; border-radius:50%; font-size:28px; background:#1b5749; color:#fff; padding:0; }
+.call-b button.ok { background:#1e9e62; } .call-b button.no { background:#d33a2c; } .call-b button.on { background:#fff; }
+.call-min { min-height:44px; color:#bfe6da; margin-top:8px; background:none; }
+.call-bar { position:fixed; top:0; inset-inline:0; z-index:30; display:flex; align-items:center; gap:10px; width:100%; background:#1e9e62; color:#fff; padding:calc(8px + env(safe-area-inset-top)) 16px 8px; border-radius:0; text-align:start; }
+.call-bar .call-line { color:#fff; font-size:14px; }
+.in-call #app { padding-top:40px; box-sizing:border-box; }
 .send { width:44px; height:44px; border-radius:50%; background:var(--accent); color:#fff; font-size:18px; flex:none; }
 .rec { background:var(--danger); color:#fff; border-radius:22px; padding:12px; font-weight:700; }
 .dlg-bg { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }
@@ -131,6 +146,7 @@ a { color:var(--accent); }
 <div id="app"></div>
 <noscript>JavaScript is required.</noscript>
 <script src="core.js"></script>
+<script src="calls.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

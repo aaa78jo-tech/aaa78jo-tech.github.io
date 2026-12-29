@@ -28,6 +28,12 @@
       typeMsg: "اكتب رسالة…", sending: "قيد الإرسال", sent: "أُرسلت", delivered: "وصلت",
       photo: "صورة", voice: "رسالة صوتية", recording: "جارٍ التسجيل… اضغط للإيقاف والإرسال",
       micDenied: "لا يمكن استخدام الميكروفون", tooBig: "الملف كبير جداً",
+      callVoice: "مكالمة صوتية", callDo: "اتصال", callAnswer: "رد", callDecline: "رفض", callEnd: "إنهاء", callMute: "كتم صوتي", callUnmute: "تشغيل صوتي", callBack: "العودة إلى المحادثات",
+      callPhase: { calling: "جارٍ الاتصال…", ringing: "يرن الآن…", incoming: "مكالمة صوتية واردة", connecting: "جارٍ الربط…", weak: "الاتصال ضعيف، نحاول من جديد…" },
+      callEndText: { ended: "انتهت المكالمة", missed: "مكالمة فائتة", declined: "رُفضت المكالمة", busy: "صديقك في مكالمة أخرى", noanswer: "لا يوجد رد", fail: "تعذّر ربط المكالمة", lost: "انقطع الاتصال", mic: "المكالمات تحتاج إذن الميكروفون. اسمح به من إعدادات المتصفح" },
+      callLog: { missed: "مكالمة فائتة", declined: "رُفضت المكالمة", busy: "صديقك في مكالمة أخرى", cancel: "أُلغيت المكالمة", noanswer: "لا يوجد رد", fail: "تعذّر ربط المكالمة" },
+      callOut: (d) => "مكالمة صادرة · " + d, callIn: (d) => "مكالمة واردة · " + d, callE2e: "الصوت مشفّر ولا يسمعه غيركما", callNo: "هذا المتصفح لا يدعم المكالمات",
+      callExplain: "الصوت مشفّر وينتقل مباشرة بين جهازك وجهاز صديقك. ولأنه مباشر، يستطيع جهاز صديقك معرفة عنوانك على الإنترنت (IP) وأنت كذلك. يحتاج صديقك على أندرويد النسخة 0.10 أو أحدث، وتبقى هذه الصفحة مفتوحة أثناء المكالمة.",
       emojiOpen: "إيموجي وعبارات", emojiTab: "إيموجي", phrTab: "عبارات", phrAdd: "إضافة عبارة", phrHint: "اكتب عبارة تستخدمها كثيراً", save: "حفظ",
       phrases: ["السلام عليكم", "وعليكم السلام ورحمة الله", "كيف حالك؟", "أنا في الطريق", "أتصل بك لاحقاً", "مشغول الآن، أرد عليك قريباً", "أين أنت؟", "شكراً جزيلاً", "تمام، اتفقنا", "إن شاء الله", "صباح الخير", "تصبح على خير"],
       muteTitle: "إشعارات المحادثة", muteOn: "كتم", muteOff: "إلغاء الكتم",
@@ -84,6 +90,12 @@
       typeMsg: "Message…", sending: "Sending", sent: "Sent", delivered: "Delivered",
       photo: "Photo", voice: "Voice message", recording: "Recording… tap to stop and send",
       micDenied: "Can’t use the microphone", tooBig: "File is too large",
+      callVoice: "Voice call", callDo: "Call", callAnswer: "Answer", callDecline: "Decline", callEnd: "End", callMute: "Mute", callUnmute: "Unmute", callBack: "Back to chats",
+      callPhase: { calling: "Calling…", ringing: "Ringing…", incoming: "Incoming voice call", connecting: "Connecting…", weak: "Weak connection, reconnecting…" },
+      callEndText: { ended: "Call ended", missed: "Missed call", declined: "Call declined", busy: "Your friend is on another call", noanswer: "No answer", fail: "Could not connect the call", lost: "The connection was lost", mic: "Calls need the microphone. Allow it in the browser settings" },
+      callLog: { missed: "Missed call", declined: "Call declined", busy: "Your friend is on another call", cancel: "Call canceled", noanswer: "No answer", fail: "Could not connect the call" },
+      callOut: (d) => "Outgoing call · " + d, callIn: (d) => "Incoming call · " + d, callE2e: "The audio is encrypted and goes only between the two of you", callNo: "This browser doesn’t support calls",
+      callExplain: "The audio is encrypted and goes directly between your device and your friend’s. Because it is direct, your friend’s device can learn your internet address (IP), and you can learn theirs. A friend on Android needs version 0.10 or later, and this page must stay open during the call.",
       emojiOpen: "Emoji and phrases", emojiTab: "Emoji", phrTab: "Phrases", phrAdd: "Add a phrase", phrHint: "Write a phrase you use often", save: "Save",
       phrases: ["Hello!", "How are you?", "I’m on my way", "I’ll call you later", "I’m busy, I’ll reply soon", "Where are you?", "Thank you very much", "Okay, agreed", "Good morning", "Good night"],
       muteTitle: "Chat notifications", muteOn: "Mute", muteOff: "Unmute",
@@ -335,6 +347,58 @@
     else if (inner.k === "rstq" && iAmA(id) && ts > (mm.q || 0)) { mm.q = ts; await saveRatchets(); await resetSession(id); }
   }
 
+  // ---------- المكالمات (v0.10) ----------
+  const callText = (x) => x.body === "ok" ? (x.out ? t.callOut : t.callIn)(fmtDur(x.dur)) : t.callLog[x.body] || t.callLog.fail;
+  const fmtDur = (ms) => { const s = Math.max(0, Math.floor((ms || 0) / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const calls = window.HamsCalls({
+    turn: () => post("/v1/turn", {}),
+    // إشارة المكالمة رسالة عادية داخل القناة المشفّرة. n:1 يوقظ هاتف الصديق
+    send: (id, o, wake) => new Promise((ok) => run(async () => {
+      if (!contacts[id]) return ok(false);
+      const f = await sealFrame(id, { k: "call", ...o });
+      await saveRatchets();
+      netSend([{ box: await boxId(await boxSecret(id, true)), data: f, ...(wake ? { n: 1 } : {}) }], null, "s").then(ok);
+    })),
+    log: (id, out, body, dur, ts, cid) => run(async () => {
+      if (!contacts[id]) return;
+      const mid = "call-" + cid, old = msgs.find((x) => x.id === mid);
+      if (old) Object.assign(old, { body, dur });
+      else msgs.push({ id: mid, peer: id, out, body, ts, st: out ? "D" : "R", kind: "CALL", dur, exp: expiryFor(contacts[id].ttl || 0) });
+      await saveMsgs(); lastSig = ""; refresh(); notify(id);
+    }),
+    first: (id) => iAmA(id), muted: (id) => !!(contacts[id] || {}).mute,
+    changed: () => callUi(), pollSoon: () => schedulePoll(500),
+  });
+  let callMin = false, callTick = 0;
+  function callUi() {
+    const c = calls.state, old = $("#call"); clearInterval(callTick);
+    if (!c) { if (old) old.remove(); callMin = false; document.body.classList.remove("in-call"); return; }
+    if (c.phase === "incoming") callMin = false;
+    const name = convName(c.peer);
+    const text = () => c.phase === "ended" ? t.callEndText[c.end] || t.callEndText.ended : c.phase === "active" ? (c.weak ? t.callPhase.weak : fmtDur(Date.now() - c.since)) : t.callPhase[c.phase];
+    const line = el("div", { class: "call-line", role: "status" }, text());
+    const btn = (cls, label, icon, f) => el("div", { class: "call-b" }, el("button", { class: cls, "aria-label": label, onclick: f }, icon), el("span", {}, label));
+    const node = callMin
+      ? el("button", { id: "call", class: "call-bar", onclick: () => { callMin = false; callUi(); } }, el("b", { class: "ellip grow" }, "📞 " + name), line)
+      : el("div", { id: "call", class: "call-full", role: "dialog", "aria-label": t.callVoice },
+        el("div", { class: "grow" }), el("div", { class: "call-av" }, initial(name)), el("h2", { class: "ellip2" }, name), line, el("p", { class: "small" }, t.callE2e), el("div", { class: "grow" }),
+        c.phase === "ended" ? el("div", { class: "call-row" }) : c.phase === "incoming"
+          ? el("div", { class: "call-row" }, btn("ok", t.callAnswer, "📞", () => calls.answer()), btn("no", t.callDecline, "✕", () => calls.hangup()))
+          : el("div", { class: "call-row" }, btn(c.muted ? "on" : "", c.muted ? t.callUnmute : t.callMute, c.muted ? "🔇" : "🎙️", () => calls.mute()), btn("no", t.callEnd, "✕", () => calls.hangup())),
+        c.phase === "ended" || c.phase === "incoming" ? el("div", { class: "call-min" }) : el("button", { class: "call-min", onclick: () => { callMin = true; callUi(); } }, t.callBack));
+    if (old) old.replaceWith(node); else document.body.append(node);
+    document.body.classList.toggle("in-call", callMin);
+    if (c.phase === "active") callTick = setInterval(() => { line.textContent = text(); }, 500);
+  }
+  function askCall(id) {
+    if (!calls.supported) return toast(t.callNo);
+    if (calls.busy()) { callMin = false; return callUi(); }
+    if (rec) return;
+    let ok = false; try { ok = localStorage.getItem("hams-call") === "1"; } catch (e) {}
+    if (ok) return calls.start(id);
+    dialog(t.callVoice, el("p", { class: "muted" }, t.callExplain), [[t.cancel], [t.callDo, () => { try { localStorage.setItem("hams-call", "1"); } catch (e) {} calls.start(id); }, "primary"]]);
+  }
+
   // ---------- الاستلام ----------
   const expiryFor = (ttl) => (ttl > 0 ? Date.now() + ttl * 1000 : 0);
   function adoptTtl(id, s) {
@@ -403,6 +467,7 @@
   async function handleInner(id, inner) {
     if (inner.g !== undefined) return handleGroupInner(id, inner);
     if (!contacts[id]) return; // عضو جروب ليس صديقاً: لا رسائل خاصة
+    if (inner.k === "call") { calls.signal(id, inner); return; } // v0.10 (لا ننتظر: إشاراتها تمر من هذا الطابور)
     const ttl = inner.ttl === undefined ? -1 : +inner.ttl;
     switch (inner.k) {
       case "text": {
@@ -538,7 +603,7 @@
   }
 
   // ---------- حذف لدى الجميع (مطابق لأندرويد 0.8.2) ----------
-  const canDeleteForAll = (x) => x.out && !x.deleted &&
+  const canDeleteForAll = (x) => x.out && !x.deleted && x.kind !== "CALL" &&
     (!!contacts[x.peer] || (x.peer.startsWith("G:") && groups[x.peer] && !groups[x.peer].left));
   async function deleteForAll(mid) {
     const x = msgs.find((y) => y.id === mid);
@@ -556,7 +621,7 @@
     if (to.length) await queueOut("del:" + mid, to, JSON.stringify(payload)); else await saveGout();
   }
   // ---------- الرد والتعديل (مطابق لأندرويد 0.9.1) ----------
-  const canReply = (x) => !x.deleted && !x.peer.startsWith("L:") && (!!contacts[x.peer] || (groups[x.peer] && !groups[x.peer].left));
+  const canReply = (x) => !x.deleted && x.kind !== "CALL" && !x.peer.startsWith("L:") && (!!contacts[x.peer] || (groups[x.peer] && !groups[x.peer].left));
   const canEdit = (x) => x.out && x.kind === "TEXT" && canReply(x);
   const authorOf = (q) => (q.out ? me.id : q.peer.startsWith("G:") ? q.from : q.peer);
   const quoteOf = (q) => (q ? { i: q.id, f: authorOf(q), k: q.kind, t: q.kind === "TEXT" ? q.body.slice(0, 160) : "" } : null);
@@ -983,10 +1048,10 @@
     } catch (e) { console.error(e); } finally { polling = false; }
   }
   // أسرع والمحادثة مفتوحة أو خلال دقيقة بعد الإرسال (مثل أندرويد 0.8.2)
-  const pollGap = () => (view.name === "chat" || Date.now() - lastSendAt < 60000 ? 2500 : 6000);
+  const pollGap = () => (calls.hurry() ? 1000 : calls.busy() ? 2500 : view.name === "chat" || Date.now() - lastSendAt < 60000 ? 2500 : 6000);
   function schedulePoll(delay) {
     clearTimeout(pollTimer);
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible" && !calls.busy()) return;
     pollTimer = setTimeout(async () => {
       await pollOnce();
       await run(async () => { sweep(); refresh(); });
@@ -1114,6 +1179,7 @@
   let rec = null;
   async function toggleRecord(id) {
     if (rec) { rec.r.stop(); return; }
+    if (calls.busy()) return;
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return toast(t.micDenied); }
     const type = ["audio/mp4", "audio/aac", "audio/webm"].find((x) => window.MediaRecorder && MediaRecorder.isTypeSupported(x));
@@ -1226,6 +1292,7 @@
       const box = $(".msgs");
       stick = wasEnd;
       if (box) box.scrollTop = stick ? box.scrollHeight : keepScroll;
+      watchBox();
       if (convOf(view.id) && seeing(view.id)) convOf(view.id).read = Date.now();
       if (active === "composer") { const c = $("#composer"); c && (c.focus(), c.setSelectionRange(c.value.length, c.value.length)); }
     }
@@ -1273,7 +1340,7 @@
         return el("li", { onclick: () => openChat(id) },
           el("span", { class: "avatar" }, id.startsWith("G:") ? "👥" : id.startsWith("L:") ? "📢" : initial(name)),
           el("div", { class: "grow" }, el("b", { class: "ellip" }, name + ((contacts[id] || {}).mute ? " 🔕" : "")),
-            el("div", { class: "muted ellip" }, last ? who + (last.kind === "IMAGE" ? "📷 " + t.photo : last.kind === "VOICE" ? "🎤 " + t.voice : last.body) : "")),
+            el("div", { class: "muted ellip" }, last ? who + (last.kind === "CALL" ? "📞 " + callText(last) : last.kind === "IMAGE" ? "📷 " + t.photo : last.kind === "VOICE" ? "🎤 " + t.voice : last.body) : "")),
           u ? el("span", { class: "badge" }, String(u)) : last ? el("span", { class: "muted small" }, fmtTime(last.ts)) : null);
       })) : el("p", { class: "empty muted" }, t.noChats));
   }
@@ -1296,6 +1363,23 @@
   // المحادثة عند آخرها تبقى عند آخرها حتى بعد أن تكتمل الصور وتزيد الطول
   let stick = true;
   const toEnd = () => { const box = $(".msgs"); if (box && stick) box.scrollTop = box.scrollHeight; };
+  // لوحة المفاتيح (أو الإيموجي أو كبر خانة الكتابة) تُصغّر المحادثة: نرفع الرسائل بالقدر نفسه
+  let boxH = 0, boxOf = null;
+  const boxWatch = window.ResizeObserver ? new ResizeObserver(() => {
+    const box = $(".msgs"); if (!box) return;
+    const n = box.clientHeight, d = boxOf === box ? boxH - n : 0; boxOf = box; boxH = n;
+    if (stick) toEnd(); else if (d) box.scrollTop += d;
+  }) : null;
+  function watchBox() { if (!boxWatch) return; boxWatch.disconnect(); boxOf = null; const box = $(".msgs"); if (box) boxWatch.observe(box); }
+  // سفاري على آيفون لا يُصغّر الصفحة عند فتح لوحة المفاتيح بل يدفعها للأعلى، فنضبط ارتفاعها بأنفسنا
+  if (window.visualViewport) {
+    const vv = window.visualViewport, fit = () => {
+      const up = vv.scale < 1.01 && window.innerHeight - vv.height > 100, app = $("#app");
+      app.style.height = up ? vv.height + "px" : ""; document.body.classList.toggle("kb", up);
+      if (up && (window.scrollY || vv.offsetTop)) window.scrollTo(0, 0);
+    };
+    vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
+  }
   const chatList = (id) => msgs.filter((x) => x.peer === id).sort((a, b) => a.ts - b.ts);
   const lastTs = (id) => { const l = msgs.filter((x) => x.peer === id).pop(); return l ? l.ts : 0; };
 
@@ -1396,6 +1480,7 @@
         el("div", { class: "grow" }, el("b", {}, c.name),
           el("div", { class: "muted small pres-line", hidden: !presenceText(id) }, presenceText(id)),
           c.byLink ? el("div", { class: "muted small ellip" }, "\u2068" + shortId(id) + "\u2069 · " + t.unverified) : null),
+        el("button", { class: "icon", "aria-label": t.callVoice, onclick: () => askCall(id) }, "📞"),
         c.mute || pushState() === "on" ? el("button", { class: "icon" + (c.mute ? " on" : ""), "aria-label": t.muteTitle, onclick: () => muteDialog(id) }, c.mute ? "🔕" : "🔔") : null,
         el("button", { class: "icon" + (c.ttl ? " on" : ""), "aria-label": t.ttl, onclick: () => ttlDialog(id) }, "⏱"),
         el("button", { class: "icon", "aria-label": t.delChat, onclick: () => dialog(null, el("p", {}, t.delChatQ), [[t.cancel],
@@ -1508,6 +1593,7 @@
     const canDel = canDeleteForAll(x);
     let content;
     if (x.deleted) content = el("div", { class: "txt deleted" }, "🚫 " + t.msgDeleted);
+    else if (x.kind === "CALL") content = el("div", { class: "txt" }, (x.body === "ok" ? "📞 " : "📵 ") + callText(x));
     else if (x.kind === "TEXT") content = el("div", {}, x.re ? quoteEl(x.peer, x.re) : null, el("div", { class: "txt" + (!x.re && emojiOnly(x.body) ? " big" : ""), dir: "auto" }, x.body));
     else {
       const holder = el("div", { class: "media" });
@@ -1525,13 +1611,13 @@
       el("div", { class: "meta" }, metaText(x)));
   }
   function metaText(x) {
-    const status = x.out && !x.deleted ? (x.st === "D" ? "✓✓" : x.st === "S" ? "✓" : "🕓") : "";
+    const status = x.out && !x.deleted && x.kind !== "CALL" ? (x.st === "D" ? "✓✓" : x.st === "S" ? "✓" : "🕓") : "";
     return (x.ed && !x.deleted ? t.edited + " · " : "") + (x.exp ? "⏱ " : "") + fmtTime(x.ts) + " " + status;
   }
   // نعيد استخدام الفقاعة إن لم يتغير محتواها: لا تومض الصور ولا يتوقف الصوت ولا تقفز المحادثة مع كل تحديث
   const bubbles = new Map();
   function bubbleNode(x) {
-    const s = JSON.stringify([lang, x.kind, x.deleted, x.body, x.re, canDeleteForAll(x), canReply(x), x.from ? memberName(x.peer, x.from) : "", x.re ? memberName(x.peer, x.re.f) : ""]);
+    const s = JSON.stringify([lang, x.kind, x.dur, x.deleted, x.body, x.re, canDeleteForAll(x), canReply(x), x.from ? memberName(x.peer, x.from) : "", x.re ? memberName(x.peer, x.re.f) : ""]);
     let c = bubbles.get(x.id);
     if (!c || c.s !== s) { c = { s, node: bubble(x) }; bubbles.set(x.id, c); }
     const m = c.node.querySelector(".meta"), txt = metaText(x);
@@ -1624,6 +1710,8 @@
     render();
     processPending();
     window.addEventListener("hashchange", handleHash);
+    window.addEventListener("pagehide", (e) => { if (!e.persisted && calls.busy()) calls.hangup(); });
+    window.addEventListener("beforeunload", (e) => { if (calls.busy()) e.preventDefault(); });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState !== "visible") flushOutbox(); // تأكيدات لم تخرج بعد
       else {
