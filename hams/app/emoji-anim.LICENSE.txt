@@ -1,0 +1,6 @@
+emoji-anim.json: Noto Emoji Animation by Google, https://googlefonts.github.io/noto-emoji-animation/
+Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changes: 100 animations bundled into one file, layer names removed, numbers rounded.
+
+lottie.js: lottie-web 5.13.0 (lottie_light), Copyright (c) 2015 Bodymovin, MIT License
+(https://github.com/airbnb/lottie-web/blob/master/LICENSE.md).

@@ -34,7 +34,7 @@
       callLog: { missed: "مكالمة فائتة", declined: "رُفضت المكالمة", busy: "صديقك في مكالمة أخرى", cancel: "أُلغيت المكالمة", noanswer: "لا يوجد رد", fail: "تعذّر ربط المكالمة" },
       callOut: (d) => "مكالمة صادرة · " + d, callIn: (d) => "مكالمة واردة · " + d, callE2e: "الصوت مشفّر ولا يسمعه غيركما", callNo: "هذا المتصفح لا يدعم المكالمات",
       callExplain: "الصوت مشفّر وينتقل مباشرة بين جهازك وجهاز صديقك. ولأنه مباشر، يستطيع جهاز صديقك معرفة عنوانك على الإنترنت (IP) وأنت كذلك. يحتاج صديقك على أندرويد النسخة 0.10 أو أحدث، وتبقى هذه الصفحة مفتوحة أثناء المكالمة.",
-      emojiOpen: "إيموجي وعبارات", emojiTab: "إيموجي", phrTab: "عبارات", phrAdd: "إضافة عبارة", phrHint: "اكتب عبارة تستخدمها كثيراً", save: "حفظ",
+      reactTitle: "تفاعل", animTab: "متحركة (أرسلها وحدها لتتحرك)", restTab: "ثابتة", animCredit: "الإيموجي المتحرك: Noto Emoji من Google، برخصة CC BY 4.0", emojiOpen: "إيموجي وعبارات", emojiTab: "إيموجي", phrTab: "عبارات", phrAdd: "إضافة عبارة", phrHint: "اكتب عبارة تستخدمها كثيراً", save: "حفظ",
       phrases: ["السلام عليكم", "وعليكم السلام ورحمة الله", "كيف حالك؟", "أنا في الطريق", "أتصل بك لاحقاً", "مشغول الآن، أرد عليك قريباً", "أين أنت؟", "شكراً جزيلاً", "تمام، اتفقنا", "إن شاء الله", "صباح الخير", "تصبح على خير"],
       muteTitle: "إشعارات المحادثة", muteOn: "كتم", muteOff: "إلغاء الكتم",
       muteQ: (n) => `لن يصلك إشعار من ${n} على هذا المتصفح، ولا من رسائله في الجروبات. الرسائل تصل كالعادة، ولن يعرف بذلك.`,
@@ -96,7 +96,7 @@
       callLog: { missed: "Missed call", declined: "Call declined", busy: "Your friend is on another call", cancel: "Call canceled", noanswer: "No answer", fail: "Could not connect the call" },
       callOut: (d) => "Outgoing call · " + d, callIn: (d) => "Incoming call · " + d, callE2e: "The audio is encrypted and goes only between the two of you", callNo: "This browser doesn’t support calls",
       callExplain: "The audio is encrypted and goes directly between your device and your friend’s. Because it is direct, your friend’s device can learn your internet address (IP), and you can learn theirs. A friend on Android needs version 0.10 or later, and this page must stay open during the call.",
-      emojiOpen: "Emoji and phrases", emojiTab: "Emoji", phrTab: "Phrases", phrAdd: "Add a phrase", phrHint: "Write a phrase you use often", save: "Save",
+      reactTitle: "React", animTab: "Animated (send them alone to see them move)", restTab: "Still", animCredit: "Animated emoji: Noto Emoji by Google, licensed CC BY 4.0", emojiOpen: "Emoji and phrases", emojiTab: "Emoji", phrTab: "Phrases", phrAdd: "Add a phrase", phrHint: "Write a phrase you use often", save: "Save",
       phrases: ["Hello!", "How are you?", "I’m on my way", "I’ll call you later", "I’m busy, I’ll reply soon", "Where are you?", "Thank you very much", "Okay, agreed", "Good morning", "Good night"],
       muteTitle: "Chat notifications", muteOn: "Mute", muteOff: "Unmute",
       muteQ: (n) => `You won't get notifications from ${n} in this browser, including for their group messages. Messages still arrive and they won't be told.`,
@@ -518,6 +518,13 @@
         await sendInner(id, { k: "dack", id: "edit:" + mid });
         break;
       }
+      case "react": { // صديقك تفاعل مع رسالة (إيموجي فارغ = أزال تفاعله)
+        const mid = String(inner.id || "");
+        if (!mid || mid.length > 64) return;
+        await markReact(id, mid, id, String(inner.e || ""));
+        await sendInner(id, { k: "dack", id: "react:" + mid });
+        break;
+      }
       case "dack": await onGroupAck(id, String(inner.id || "")); break;
       case "pres": { // رمز حالة الاتصال («» = أخفى حالته)
         const pp = String(inner.p || "");
@@ -609,9 +616,9 @@
     const x = msgs.find((y) => y.id === mid);
     if (!x || !canDeleteForAll(x)) return;
     if (x.kind !== "TEXT") await delKey("m:" + x.id);
-    Object.assign(x, { body: "", kind: "TEXT", dur: 0, deleted: true });
+    Object.assign(x, { body: "", kind: "TEXT", dur: 0, deleted: true }); delete x.rx;
     cancelled.add(mid); // صورة كبيرة قيد الرفع: نوقف بقيتها
-    gout = gout.filter((o) => o.m !== mid && o.m !== "edit:" + mid); // ما لم يخرج بعد لا يخرج أبداً
+    gout = gout.filter((o) => o.m !== mid && o.m !== "edit:" + mid && o.m !== "react:" + mid); // ما لم يخرج بعد لا يخرج أبداً
     await saveMsgs();
     let to, payload;
     if (x.peer.startsWith("G:")) {
@@ -646,6 +653,26 @@
     } else { to = [x.peer]; payload = { k: "edit", id: mid, body }; }
     if (to.length) await queueOut("edit:" + mid, to, JSON.stringify(payload));
   }
+  // ---------- التفاعل على الرسائل (v0.10.1) ----------
+  // تفاعل واحد لكل شخص على كل رسالة: x.rx = { معرّف الشخص: إيموجي }
+  const REACTS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+  const okReact = (e) => e.length <= 16 && emojiParts(e).length === 1;
+  async function setReact(mid, e) {
+    const x = msgs.find((y) => y.id === mid);
+    if (!x || !canReply(x)) return;
+    const mine = (x.rx || {})[me.id] || "";
+    if (mine === e) e = ""; // الضغط على التفاعل نفسه يزيله
+    applyReact(x, me.id, e); await saveMsgs();
+    const grp = x.peer.startsWith("G:");
+    const to = grp ? groups[x.peer].members.map((y) => y.id).filter((i) => i !== me.id) : [x.peer];
+    if (to.length) await queueOut("react:" + mid, to, JSON.stringify(grp ? { k: "greact", g: x.peer.slice(2), id: mid, e } : { k: "react", id: mid, e }));
+  }
+  function applyReact(x, who, e) { const rx = { ...(x.rx || {}) }; if (e) rx[who] = e; else delete rx[who]; if (Object.keys(rx).length) x.rx = rx; else delete x.rx; }
+  async function markReact(conv, mid, who, e) {
+    const x = msgs.find((y) => y.id === mid && y.peer === conv);
+    if (!x || x.deleted || x.kind === "CALL" || (e && !okReact(e))) return;
+    applyReact(x, who, e); await saveMsgs();
+  }
   async function markEdited(conv, mid, sender, body) {
     const x = msgs.find((y) => y.id === mid && y.peer === conv && !y.out && (sender == null || y.from === sender));
     if (!x || x.deleted || x.kind !== "TEXT" || !body) return;
@@ -656,7 +683,7 @@
     const x = msgs.find((y) => y.id === mid && y.peer === conv && !y.out && (sender == null || y.from === sender));
     if (!x) return;
     if (x.kind !== "TEXT") await delKey("m:" + x.id);
-    Object.assign(x, { body: "", kind: "TEXT", dur: 0, deleted: true });
+    Object.assign(x, { body: "", kind: "TEXT", dur: 0, deleted: true }); delete x.rx;
     await saveMsgs();
   }
 
@@ -916,7 +943,7 @@
     gout = gout.filter((o) => !(o.m === id && o.to === from));
     if (gout.length === n) return;
     await saveGout();
-    if (!id.startsWith("info:") && !id.startsWith("leave:") && !id.startsWith("del:") && !id.startsWith("edit:") && !gout.some((o) => o.m === id)) {
+    if (!id.startsWith("info:") && !id.startsWith("leave:") && !id.startsWith("del:") && !id.startsWith("edit:") && !id.startsWith("react:") && !gout.some((o) => o.m === id)) {
       const x = msgs.find((y) => y.id === id); if (x && x.st !== "D") { x.st = "D"; await saveMsgs(); }
     }
   }
@@ -967,6 +994,13 @@
         if (!mid || mid.length > 64) return;
         await groupAck(from, gh, "edit:" + mid);
         if (g) await markEdited(gid, mid, from, String(inner.body || "").trim());
+        break;
+      }
+      case "greact": { // عضو تفاعل مع رسالة
+        const mid = String(inner.id || "");
+        if (!mid || mid.length > 64) return;
+        await groupAck(from, gh, "react:" + mid);
+        if (g && !g.left && g.members.some((x) => x.id === from)) await markReact(gid, mid, from, String(inner.e || ""));
         break;
       }
       case "gdel": { // عضو حذف رسالته لدى الجميع
@@ -1250,7 +1284,7 @@
 
   // تحديث خفيف: لا نعيد بناء الشاشة (حتى لا تُغلق لوحة المفاتيح) إلا إذا تغيّر شيء
   let lastSig = "";
-  const sig = () => [view.name, view.id, online, msgs.length, msgs.map((x) => x.st + (x.deleted ? "x" : "") + (x.ed ? "e" + x.ed : "")).join(""), requests.length,
+  const sig = () => [view.name, view.id, online, msgs.length, msgs.map((x) => x.st + (x.deleted ? "x" : "") + (x.ed ? "e" + x.ed : "") + (x.rx ? JSON.stringify(x.rx) : "")).join(""), requests.length,
     Object.values(contacts).map((c) => c.id + c.ttl + c.name + (c.hidden ? "h" : "") + (c.pres ? "p" : "")).join(),
     Object.values(groups).map((g) => g.id + g.v + g.left + g.name).join(), Object.values(lists).map((l) => l.id + l.name + l.members.length).join()].join("|");
   function refresh(bottom) {
@@ -1409,15 +1443,56 @@
   }
 
   // ---------- الإيموجي والعبارات (v0.9.5) ----------
-  const EMOJIS = "😀 😁 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 😎 🤩 🤔 🤗 🤭 😐 🙄 😏 😴 😌 😔 😢 😭 😡 😱 😳 🥺 😷 🤒 🤦 🤷 🙈 👍 👎 👌 ✌️ 🤞 👋 🤝 🙏 👏 💪 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 💕 💯 🔥 ✨ ⭐ 🌙 ☀️ 🌧️ 🌹 🌷 🌿 🎉 🎂 🎁 🎈 🏆 ☕ 🍵 🍕 🍔 🍎 🍰 ⚽ 🎮 🎵 📷 📞 💻 📍 🚗 ✈️ 🏠 🏥 🕌 💼 💰 🛒 ⏰ ✅ ❌ ❓ ❗ 🇯🇴 🇵🇸".split(" ");
+  const ANIM = "😀 😁 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 😎 🤩 🤔 🤗 🤭 😐 🙄 😏 😴 😌 😔 😢 😭 😡 😱 😳 🥺 😷 🤒 🙈 👍 👎 👌 ✌️ 🤞 👋 🤝 🙏 👏 💪 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 💕 💯 🔥 ✨ ⭐ 🌧️ 🌹 🌷 🌿 🎉 🎂 🎁 🎈 🏆 ☕ 🍵 🍕 🍔 🍎 ⚽ 📷 💻 🚗 ✈️ 🏠 🛒 ⏰ ✅ ❌ ❓ ❗ 😅 🥳 😮 🤯 😈 👻 🤖 🙌 🫶 🚀 ⚡ 🎊 🤲 😤 🫡 🦋 🌸".split(" "); // لها حركة في emoji-anim.json
+  const STILL = "🤦 🤷 💔 🌙 ☀️ 🍰 🎮 🎵 📞 📍 🏥 🕌 💼 💰 🇯🇴 🇵🇸".split(" ");
   let panel = "", phrases = null; // phrases = null: القائمة الجاهزة بلغة الواجهة
   const savePhrases = async (l) => { phrases = l.slice(0, 60); await put("phrases", phrases); };
   // حتى 3 إيموجي بلا كلام: تظهر كبيرة
-  const emojiOnly = (x) => {
+  // [] إن كان فيه غير الإيموجي
+  const emojiParts = (x) => {
     const v = String(x).trim();
-    if (!v || v.length > 40 || !/^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200d|\ufe0f)+$/u.test(v)) return false;
-    return window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(v)].length <= 3 : v.length <= 6;
+    if (!v || v.length > 40 || !/^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200d|\ufe0f)+$/u.test(v)) return [];
+    if (window.Intl && Intl.Segmenter) return [...new Intl.Segmenter().segment(v)].map((s) => s.segment);
+    return v.length <= 6 ? [v] : [];
   };
+  const emojiOnly = (x) => { const n = emojiParts(x).length; return n > 0 && n <= 3; };
+
+  // ---------- الإيموجي المتحرك (v0.10.1) ----------
+  // كل الحركات في ملف واحد من موقعنا نفسه: لا يُطلب إيموجي بعينه، فلا يعرف أحد ماذا وصلك
+  const animKey = (e) => e.replace(/\ufe0f/g, ""), ANIM_SET = new Set(ANIM.map(animKey));
+  const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)");
+  let animLoad = null;
+  const loadAnim = () => animLoad || (animLoad = Promise.all([
+    fetch("emoji-anim.json?v=1").then((r) => { if (!r.ok) throw new Error("anim"); return r.json(); }),
+    new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lottie.js?v=1"; s.onload = ok; s.onerror = no; document.head.append(s); }),
+  ]).then(([j]) => j).catch((e) => { animLoad = null; throw e; }));
+  // يتحرك مرتين عند ظهوره ثم يثبت، ومن جديد بالضغط. خارج الشاشة نحذف الرسم ونُبقي الإيموجي العادي
+  async function playEmoji(n, again) {
+    if (n._a) { if (again) { n._a.loop = 0; n._a.goToAndPlay(0, true); } return; }
+    if (n._busy) return; n._busy = true;
+    try {
+      const all = await loadAnim(), data = all[n.dataset.e];
+      if (!data || !n._seen || !n.isConnected) return;
+      const box = el("span", { class: "lot" }); n.append(box);
+      const a = window.lottie.loadAnimation({ container: box, renderer: "svg", loop: 1, autoplay: true, animationData: JSON.parse(data[1]), rendererSettings: { preserveAspectRatio: "xMidYMid meet" } });
+      n._a = a; a.addEventListener("DOMLoaded", () => n.classList.add("live"));
+      a.addEventListener("complete", () => n._a === a && a.goToAndStop(data[0], true)); // لقطة كاملة (نهاية 🎉 مثلاً بلا قصاصات)
+    } catch (e) {} finally { n._busy = false; }
+  }
+  function stopEmoji(n) { if (!n._a) return; n._a.destroy(); n._a = null; n.classList.remove("live"); const b = n.querySelector(".lot"); if (b) b.remove(); }
+  const seen = window.IntersectionObserver ? new IntersectionObserver((es) => es.forEach((e) => {
+    e.target._seen = e.isIntersecting;
+    if (e.isIntersecting) { if (!(calm && calm.matches)) playEmoji(e.target); } else stopEmoji(e.target);
+  })) : null;
+  function bigEmoji(body) {
+    const parts = emojiParts(body);
+    return el("div", { class: "txt big" + (parts.length === 1 ? " one" : ""), dir: "auto" }, parts.map((p) => {
+      const k = animKey(p);
+      if (!seen || !ANIM_SET.has(k)) return el("span", { class: "ae" }, el("span", {}, p));
+      const n = el("span", { class: "ae", "data-e": k, onclick: (e) => { e.stopPropagation(); n._seen = true; playEmoji(n, true); } }, el("span", {}, p));
+      seen.observe(n); return n;
+    }));
+  }
   function insertText(v) {
     const ta = document.getElementById("composer"); if (!ta) return;
     const a = ta.selectionStart, b = ta.selectionEnd;
@@ -1434,7 +1509,7 @@
     const list = phrases || t.phrases;
     const tab = (k, label) => el("button", { class: "tab" + (panel === k ? " sel" : ""), onclick: () => setPanel(k) }, label);
     return el("div", { class: "emoji" }, el("div", { class: "tabs" }, tab("e", t.emojiTab), tab("p", t.phrTab)),
-      panel === "e" ? el("div", { class: "grid" }, EMOJIS.map((e) => el("button", { onclick: () => insertText(e) }, e)))
+      panel === "e" ? el("div", { class: "grid" }, el("div", { class: "gh" }, t.animTab), ANIM.map((e) => el("button", { onclick: () => insertText(e) }, e)), el("div", { class: "gh" }, t.restTab), STILL.map((e) => el("button", { onclick: () => insertText(e) }, e)))
         : el("div", { class: "phr" }, el("button", { class: "add", onclick: addPhrase }, "＋ " + t.phrAdd),
           list.map((p) => el("div", { class: "phr-row" }, el("button", { class: "grow", dir: "auto", onclick: () => insertText(p) }, p),
             el("button", { class: "icon muted", "aria-label": t.del + " " + p, onclick: () => run(async () => { await savePhrases(list.filter((x) => x !== p)); setPanel("p"); }) }, "✕")))));
@@ -1584,7 +1659,10 @@
     if (canDeleteForAll(x)) btns.push([t.delForAll, () => askDeleteForAll(x), "danger-text text"]);
     if (canEdit(x)) btns.push([t.edit, () => { editing[id] = x.id; delete replyTo[id]; draft[id] = x.body; render(true); focusComposer(); }]);
     if (canReply(x)) btns.push([t.reply, () => { replyTo[id] = x.id; if (editing[id]) draft[id] = ""; delete editing[id]; render(true); focusComposer(); }, "primary"]);
-    dialog(t.msgActions, el("p", { class: "muted small ellip" }, x.kind === "TEXT" ? x.body : x.kind === "IMAGE" ? "📷 " + t.photo : t.voiceShort), btns);
+    const mine = (x.rx || {})[me.id];
+    const row = canReply(x) ? el("div", { class: "rx-row", role: "group", "aria-label": t.reactTitle }, REACTS.map((e) => el("button", { class: mine === e ? "on" : "", "aria-label": e,
+      onclick: (ev) => { ev.target.closest(".dlg-bg").remove(); run(async () => { await setReact(x.id, e); refresh(); }); } }, e))) : null;
+    dialog(t.msgActions, el("div", {}, row, el("p", { class: "muted small ellip" }, x.kind === "TEXT" ? x.body : x.kind === "IMAGE" ? "📷 " + t.photo : t.voiceShort)), btns);
   }
   function askDeleteForAll(x) {
     dialog(null, el("p", {}, t.delForAllQ), [[t.cancel], [t.delForAll, () => run(async () => { await deleteForAll(x.id); refresh(); }), "danger"]]);
@@ -1594,7 +1672,7 @@
     let content;
     if (x.deleted) content = el("div", { class: "txt deleted" }, "🚫 " + t.msgDeleted);
     else if (x.kind === "CALL") content = el("div", { class: "txt" }, (x.body === "ok" ? "📞 " : "📵 ") + callText(x));
-    else if (x.kind === "TEXT") content = el("div", {}, x.re ? quoteEl(x.peer, x.re) : null, el("div", { class: "txt" + (!x.re && emojiOnly(x.body) ? " big" : ""), dir: "auto" }, x.body));
+    else if (x.kind === "TEXT") content = el("div", {}, x.re ? quoteEl(x.peer, x.re) : null, !x.re && emojiOnly(x.body) ? bigEmoji(x.body) : el("div", { class: "txt", dir: "auto" }, x.body));
     else {
       const holder = el("div", { class: "media" });
       mediaUrl(x).then((u) => {
@@ -1607,8 +1685,21 @@
     }
     const sender = x.peer && x.peer.startsWith("G:") && !x.out ? el("div", { class: "who" }, memberName(x.peer, x.from)) : null;
     const tap = canDel || canReply(x);
-    return el("div", { class: "b " + (x.out ? "out" : "in") + (tap ? " tappable" : ""), "data-mid": x.id, onclick: tap ? () => msgMenu(x) : null }, sender, content,
-      el("div", { class: "meta" }, metaText(x)));
+    const b = el("div", { class: "b " + (x.out ? "out" : "in") + (tap ? " tappable" : "") + (x.rx ? " rxd" : ""), "data-mid": x.id, onclick: tap ? () => { if (!b._held) msgMenu(x); } : null }, sender, content,
+      el("div", { class: "meta" }, metaText(x)), x.rx && !x.deleted ? rxChip(x) : null);
+    if (tap) { // الضغط المطوّل يفتح القائمة أيضاً (الضغط على الإيموجي الكبير يحرّكه)
+      let h = 0; const off = () => clearTimeout(h);
+      b.addEventListener("pointerdown", () => { b._held = false; off(); h = setTimeout(() => { b._held = true; msgMenu(x); }, 500); });
+      ["pointerup", "pointercancel", "pointerleave"].forEach((n) => b.addEventListener(n, off));
+      b.addEventListener("contextmenu", (e) => { if (b._held) e.preventDefault(); });
+    }
+    return b;
+  }
+  // «👍 ❤️ 3»: كل إيموجي مرة، والعدد إن زاد عن واحد
+  function rxChip(x) {
+    const l = Object.values(x.rx), u = [...new Set(l)].slice(0, 4);
+    const who = Object.entries(x.rx).map(([i, e]) => e + " " + (i === me.id ? t.you : x.peer.startsWith("G:") ? memberName(x.peer, i) : convName(i))).join("، ");
+    return el("div", { class: "rx" + (x.rx[me.id] ? " mine" : ""), title: who, "aria-label": who }, u.join(""), l.length > 1 ? el("b", {}, String(l.length)) : null);
   }
   function metaText(x) {
     const status = x.out && !x.deleted && x.kind !== "CALL" ? (x.st === "D" ? "✓✓" : x.st === "S" ? "✓" : "🕓") : "";
@@ -1617,7 +1708,7 @@
   // نعيد استخدام الفقاعة إن لم يتغير محتواها: لا تومض الصور ولا يتوقف الصوت ولا تقفز المحادثة مع كل تحديث
   const bubbles = new Map();
   function bubbleNode(x) {
-    const s = JSON.stringify([lang, x.kind, x.dur, x.deleted, x.body, x.re, canDeleteForAll(x), canReply(x), x.from ? memberName(x.peer, x.from) : "", x.re ? memberName(x.peer, x.re.f) : ""]);
+    const s = JSON.stringify([lang, x.kind, x.dur, x.deleted, x.body, x.re, canDeleteForAll(x), canReply(x), x.from ? memberName(x.peer, x.from) : "", x.re ? memberName(x.peer, x.re.f) : "", x.rx]);
     let c = bubbles.get(x.id);
     if (!c || c.s !== s) { c = { s, node: bubble(x) }; bubbles.set(x.id, c); }
     const m = c.node.querySelector(".meta"), txt = metaText(x);
@@ -1658,7 +1749,7 @@
           ps === "on" || ps === "off" ? el("button", { class: (ps === "on" ? "primary" : "ghost") + " small", onclick: () => (ps === "on" ? disablePush().then(() => render()) : enablePush()) }, ps === "on" ? t.on : t.enable) : null),
         el("div", { class: "kv" }, el("span", { class: "muted" }, t.lang),
           el("button", { class: "ghost small", onclick: () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("lang", lang); applyLang(); render(); } }, lang === "ar" ? "English" : "العربية"))),
-      el("div", { class: "card" }, el("p", {}, t.about), el("p", { class: "pre muted" }, t.notes),
+      el("div", { class: "card" }, el("p", {}, t.about), el("p", { class: "pre muted" }, t.notes), el("p", { class: "muted small" }, el("a", { href: "https://googlefonts.github.io/noto-emoji-animation/", target: "_blank", rel: "noopener" }, t.animCredit)),
         el("a", { href: "../../hams-privacy.html", target: "_blank", rel: "noopener" }, t.privacy)),
       el("button", { class: "danger block", onclick: () => dialog(null, el("p", {}, t.wipeQ), [[t.cancel], [t.del, async () => {
         await Promise.race([disablePush().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
