@@ -348,7 +348,7 @@
   }
 
   // ---------- المكالمات (v0.10) ----------
-  const callText = (x) => x.body === "ok" ? (x.out ? t.callOut : t.callIn)(fmtDur(x.dur)) : t.callLog[x.body] || t.callLog.fail;
+  const callText = (x) => x.body === "ok" ? (x.out ? t.callOut : t.callIn)(fmtDur(x.dur)).replace(x.dur ? "" : /\s·.*$/, "") : t.callLog[x.body] || t.callLog.fail;
   const fmtDur = (ms) => { const s = Math.max(0, Math.floor((ms || 0) / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const calls = window.HamsCalls({
     turn: () => post("/v1/turn", {}),

@@ -69,7 +69,7 @@ window.HamsCalls = function (api) {
     if (!live(id) || p !== pc) return;
     const s = p.iceConnectionState;
     if (s === "connected" || s === "completed") {
-      if (c.phase !== "active") { clear(); tone(null); set({ phase: "active", since: Date.now() }); }
+      if (c.phase !== "active") { clear(); tone(null); set({ phase: "active", since: Date.now() }); api.log(c.peer, c.out, "ok", 0, Date.now(), id); }
       else if (c.weak) set({ weak: false });
     } else if (s === "disconnected" && c.phase === "active") {
       set({ weak: true }); later(() => live(id) && c.weak && finish("ok", "lost", true), 15000);
