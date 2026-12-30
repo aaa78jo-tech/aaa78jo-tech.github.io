@@ -6,6 +6,20 @@
   const RELAY = "https://hams-mail.aaa78jo.workers.dev";
   const PLAY = "https://play.google.com/store/apps/details?id=com.aaa78jotech.hams";
   const CHUNK = 32000, MAX_CHUNKS = 400, MAX_TEXT = 4000;
+  // v0.11: الفيديو والملفات (مطابق لأندرويد)
+  const CHUNK_FILE = 50000, MAX_PARTS = 1100, MAX_FILE = 12000000;
+  const isFile = (k) => k === "VIDEO" || k === "FILE";
+  const chunkOf = (k) => (isFile(k) ? CHUNK_FILE : CHUNK);
+  const okMedia = (k, n) => n >= 1 && (isFile(k) ? n <= MAX_PARTS : (k === "IMAGE" || k === "VOICE") && n <= MAX_CHUNKS);
+  const cleanName = (raw) => {
+    const s = String(raw || "").split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f"*:<>?|\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "").trim().replace(/^\.+/, "");
+    if (!s) return "file";
+    if (s.length <= 100) return s;
+    const e = s.includes(".") ? s.split(".").pop().slice(0, 10) : "";
+    return s.slice(0, 88) + (e ? "." + e : "");
+  };
+  const sizeText = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : n >= 1000 ? Math.floor(n / 1000) + " KB" : n + " B");
+  const isProgram = (n) => /\.(apk|apks|xapk|apkm|aab|exe|msi|bat|cmd|scr|ps1|vbs|js|jar|sh|com|dex|dmg|pkg)$/i.test(n);
   const TTLS = [0, 300, 3600, 86400, 604800];
 
   // ---------- اللغة ----------
@@ -27,7 +41,8 @@
       share: "مشاركة", copy: "نسخ",
       typeMsg: "اكتب رسالة…", sending: "قيد الإرسال", sent: "أُرسلت", delivered: "وصلت",
       photo: "صورة", voice: "رسالة صوتية", recording: "جارٍ التسجيل… اضغط للإيقاف والإرسال",
-      micDenied: "لا يمكن استخدام الميكروفون", tooBig: "الملف كبير جداً",
+      micDenied: "لا يمكن استخدام الميكروفون", tooBig: "الملف كبير جداً", tooBigMax: (m) => `الملف كبير جداً. الحد هنا ${m} ميجا`, attach: "إرفاق", video: "فيديو", file: "ملف", photoNew: "صورة", videoBig: (m) => `الفيديو كبير جداً. الحد هنا ${m} ميجا. قصّه أو صغّره أولاً`, videoBad: "تعذّر تجهيز هذا الفيديو. جرّب إرساله كملف",
+      fileQ: "إرسال هذا الملف؟", fileNote: "يُشفَّر الملف ويُرسل كما هو، مع أي بيانات مخفية داخله (مثل موقع التقاط الصورة).", fileSave: "حفظ", fileOpenNote: "افتح الملفات ممن تثق بهم فقط. بعد حفظه يصبح خارج حماية همس.", fileProgram: "هذا تطبيق أو برنامج وقد يكون ضاراً. احفظه فقط إذا كنت تثق بالمرسل.", waitUpdate: "ينتظر أن يحدّث صديقك همس", videoNoPlay: "هذا المتصفح لا يستطيع تشغيل الفيديو. يمكنك حفظه", send: "إرسال",
       callVoice: "مكالمة صوتية", callDo: "اتصال", callAnswer: "رد", callDecline: "رفض", callEnd: "إنهاء", callMute: "كتم صوتي", callUnmute: "تشغيل صوتي", callBack: "العودة إلى المحادثات",
       callPhase: { calling: "جارٍ الاتصال…", ringing: "يرن الآن…", incoming: "مكالمة صوتية واردة", connecting: "جارٍ الربط…", weak: "الاتصال ضعيف، نحاول من جديد…" },
       callEndText: { ended: "انتهت المكالمة", missed: "مكالمة فائتة", declined: "رُفضت المكالمة", busy: "صديقك في مكالمة أخرى", noanswer: "لا يوجد رد", fail: "تعذّر ربط المكالمة", lost: "انقطع الاتصال", mic: "المكالمات تحتاج إذن الميكروفون. اسمح به من إعدادات المتصفح" },
@@ -89,7 +104,8 @@
       share: "Share", copy: "Copy",
       typeMsg: "Message…", sending: "Sending", sent: "Sent", delivered: "Delivered",
       photo: "Photo", voice: "Voice message", recording: "Recording… tap to stop and send",
-      micDenied: "Can’t use the microphone", tooBig: "File is too large",
+      micDenied: "Can’t use the microphone", tooBig: "File is too large", tooBigMax: (m) => `The file is too large. The limit here is ${m} MB`, attach: "Attach", video: "Video", file: "File", photoNew: "Photo", videoBig: (m) => `The video is too large. The limit here is ${m} MB. Trim or shrink it first`, videoBad: "Could not prepare this video. Try sending it as a file",
+      fileQ: "Send this file?", fileNote: "The file is encrypted and sent exactly as it is, including any hidden data inside it (such as a photo’s location).", fileSave: "Save", fileOpenNote: "Open files only from people you trust. Once saved, it is outside Whispers’ protection.", fileProgram: "This is an app or program and could be harmful. Save it only if you trust the sender.", waitUpdate: "waiting for your friend to update Whispers", videoNoPlay: "This browser cannot play the video. You can save it", send: "Send",
       callVoice: "Voice call", callDo: "Call", callAnswer: "Answer", callDecline: "Decline", callEnd: "End", callMute: "Mute", callUnmute: "Unmute", callBack: "Back to chats",
       callPhase: { calling: "Calling…", ringing: "Ringing…", incoming: "Incoming voice call", connecting: "Connecting…", weak: "Weak connection, reconnecting…" },
       callEndText: { ended: "Call ended", missed: "Missed call", declined: "Call declined", busy: "Your friend is on another call", noanswer: "No answer", fail: "Could not connect the call", lost: "The connection was lost", mic: "Calls need the microphone. Allow it in the browser settings" },
@@ -198,7 +214,7 @@
   const saveRequests = () => put("requests", requests);
   const saveGroups = () => put("groups", { g: groups, l: lists });
   const saveGout = () => put("gout", gout);
-  const savePres = () => put("pres", { t: presToken, s: presSent });
+  const savePres = () => put("pres", { t: presToken, s: presSent, v: 1 });
 
   // طابور واحد لكل عمليات التشفير حتى لا تتداخل حالات الـRatchet
   let queue = Promise.resolve();
@@ -429,7 +445,7 @@
     incoming[key] = inc;
     await idb("readwrite", (st) => {
       st.delete(partRange(key));
-      return st.put({ kind: inc.kind, ts: inc.ts, dur: inc.dur, ttl: inc.ttl, n: inc.parts.length, at: Date.now() }, "p:" + key);
+      return st.put({ kind: inc.kind, ts: inc.ts, dur: inc.dur, ttl: inc.ttl, n: inc.parts.length, nm: inc.name || "", at: Date.now() }, "p:" + key);
     });
   }
   // تعيد الملف كاملاً عند وصول آخر قطعة، وإلا null
@@ -437,6 +453,7 @@
     const inc = incoming[key];
     if (!inc || !(i >= 0 && i < inc.parts.length) || inc.parts[i]) return null;
     let b; try { b = unb64(d); } catch (e) { return null; }
+    if (b.length > CHUNK_FILE) return null;
     inc.parts[i] = b; inc.got++;
     if (inc.got === inc.parts.length) return cat(...inc.parts);
     await put("q:" + key + "#" + i, b);
@@ -452,7 +469,7 @@
       if (!p || Date.now() - p.at > 14 * 86400000) { await dropPartial(key); continue; }
       const parts = new Array(p.n); let got = 0;
       for (let i = 0; i < p.n; i++) { const b = await get("q:" + key + "#" + i); if (b) { parts[i] = b; got++; } }
-      incoming[key] = { kind: p.kind, ts: p.ts, dur: p.dur, ttl: p.ttl, parts, got };
+      incoming[key] = { kind: p.kind, ts: p.ts, dur: p.dur, ttl: p.ttl, parts, got, name: p.nm || "" };
     }
   }
 
@@ -482,9 +499,9 @@
       }
       case "media": {
         const n = +inner.n;
-        if (!["IMAGE", "VOICE"].includes(inner.kind) || !(n >= 1 && n <= MAX_CHUNKS)) return;
+        if (!okMedia(inner.kind, n)) return;
         if (msgs.some((x) => x.id === inner.id)) { await sendInner(id, { k: "ack", id: inner.id }); return; }
-        await beginIncoming(id + ":" + inner.id, { kind: inner.kind, ts: +inner.ts, dur: +inner.dur || 0, ttl, parts: new Array(n), got: 0 });
+        await beginIncoming(id + ":" + inner.id, { kind: inner.kind, ts: +inner.ts, dur: +inner.dur || 0, ttl, parts: new Array(n), got: 0, name: inner.kind === "FILE" ? cleanName(inner.nm) : "" });
         break;
       }
       case "chunk": {
@@ -494,8 +511,8 @@
         if (all) {
           await put("m:" + inner.id, all);
           adoptTtl(id, inc.ttl);
-          msgs.push({ id: String(inner.id), peer: id, out: false, body: "", ts: inc.ts || Date.now(), st: "R",
-            kind: inc.kind, dur: inc.dur, exp: expiryFor(Math.max(0, inc.ttl)) });
+          msgs.push({ id: String(inner.id), peer: id, out: false, body: inc.name || "", ts: inc.ts || Date.now(), st: "R",
+            kind: inc.kind, dur: inc.dur, ...(isFile(inc.kind) ? { sz: all.length } : {}), exp: expiryFor(Math.max(0, inc.ttl)) });
           await saveMsgs(); notify(id);
           await dropPartial(key);
           await sendInner(id, { k: "ack", id: inner.id });
@@ -530,8 +547,10 @@
         const pp = String(inner.p || "");
         if (pp && !/^[0-9a-f]{64}$/.test(pp)) return;
         const c = contacts[id];
-        if ((c.pres || "") !== pp) {
-          c.pres = pp || null; await saveContacts();
+        const files = +inner.v >= 1;
+        if ((c.pres || "") !== pp || !!c.files !== files) {
+          if (files && !c.files) flushSoon(); // ملفات كانت تنتظر تحديثه
+          c.pres = pp || null; c.files = files; await saveContacts();
           presSent = presSent.filter((x) => x !== id); await savePres(); // ربما لم يستلم رمزنا
         }
         delete netSeen[id];
@@ -563,17 +582,19 @@
   }
 
   // ---------- الإرسال ----------
+  // نسخة صديقنا لا تعرف الملفات بعد: ننتظر تحديثه بدل أن يضيع الملف
+  const waitsUpdate = (x) => x.out && x.st === "P" && isFile(x.kind) && !!contacts[x.peer] && !contacts[x.peer].files;
   async function transmit(x) {
-    if (x.st !== "P" || x.deleted || inFlight.has(x.id) || !contacts[x.peer] || !mayRetry(x.id)) return; // الجروبات عبر flushGroupOut
+    if (x.st !== "P" || x.deleted || inFlight.has(x.id) || !contacts[x.peer] || !mayRetry(x.id) || waitsUpdate(x)) return; // الجروبات عبر flushGroupOut
     const id = x.peer, ttl = contacts[id].ttl || 0;
     let inners;
     if (x.kind === "TEXT") inners = [{ k: "text", id: x.id, body: x.body, ts: x.ts, ttl, ...(x.re ? { re: x.re } : {}) }];
     else {
       const bytes = await get("m:" + x.id);
       if (!bytes) return;
-      const n = Math.ceil(bytes.length / CHUNK);
-      inners = [{ k: "media", id: x.id, kind: x.kind, ts: x.ts, n, dur: x.dur || 0, ttl }];
-      for (let i = 0; i < n; i++) inners.push({ k: "chunk", id: x.id, i, d: b64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) });
+      const n = Math.ceil(bytes.length / chunkOf(x.kind));
+      inners = [{ k: "media", id: x.id, kind: x.kind, ts: x.ts, n, dur: x.dur || 0, ttl, ...(x.kind === "FILE" ? { nm: x.body } : {}) }];
+      for (let i = 0; i < n; i++) inners.push({ k: "chunk", id: x.id, i, d: b64(bytes.subarray(i * chunkOf(x.kind), (i + 1) * chunkOf(x.kind))) });
     }
     inFlight.add(x.id);
     const frames = [];
@@ -631,11 +652,11 @@
   const canReply = (x) => !x.deleted && x.kind !== "CALL" && !x.peer.startsWith("L:") && (!!contacts[x.peer] || (groups[x.peer] && !groups[x.peer].left));
   const canEdit = (x) => x.out && x.kind === "TEXT" && canReply(x);
   const authorOf = (q) => (q.out ? me.id : q.peer.startsWith("G:") ? q.from : q.peer);
-  const quoteOf = (q) => (q ? { i: q.id, f: authorOf(q), k: q.kind, t: q.kind === "TEXT" ? q.body.slice(0, 160) : "" } : null);
+  const quoteOf = (q) => (q ? { i: q.id, f: authorOf(q), k: q.kind, t: q.kind === "TEXT" || q.kind === "FILE" ? q.body.slice(0, 160) : q.kind === "VIDEO" ? "🎥" : "" } : null);
   function readRe(re) {
     if (!re || typeof re !== "object") return null;
     const i = String(re.i || ""); if (!i || i.length > 64) return null;
-    const k = ["TEXT", "IMAGE", "VOICE"].includes(re.k) ? re.k : "TEXT";
+    const k = ["TEXT", "IMAGE", "VOICE", "VIDEO", "FILE"].includes(re.k) ? re.k : "TEXT";
     return { i, f: String(re.f || "").slice(0, 64), k, t: String(re.t || "").slice(0, 160) };
   }
   async function editMessage(mid, text) {
@@ -694,7 +715,7 @@
     let changed = false;
     for (const id of Object.keys(contacts)) {
       if (presSent.includes(id) || contacts[id].intro) continue;
-      if (await sendInner(id, { k: "pres", p })) { presSent.push(id); changed = true; }
+      if (await sendInner(id, { k: "pres", p, v: 1 })) { presSent.push(id); changed = true; }
     }
     if (changed) await savePres();
   }
@@ -870,15 +891,15 @@
   async function broadcast(lid, body, kind, bytes, dur) {
     const l = lists[lid]; if (!l) return;
     for (const id of l.members.filter((i) => contacts[i])) {
-      if (!bytes) await sendText(id, body); else await sendMedia(id, kind, bytes, dur);
+      if (!bytes) await sendText(id, body); else await sendMedia(id, kind, bytes, dur, body);
     }
-    const x = { id: crypto.randomUUID(), peer: lid, out: true, body, ts: Date.now(), st: "S", kind, dur: dur || 0, exp: 0 };
+    const x = { id: crypto.randomUUID(), peer: lid, out: true, body, ts: Date.now(), st: "S", kind, dur: dur || 0, exp: 0, ...(isFile(kind) ? { sz: bytes.length } : {}) };
     if (bytes) await put("m:" + x.id, bytes);
     msgs.push(x); await saveMsgs();
   }
   async function sendGroupMessage(gid, body, kind, bytes, dur, re) {
     const g = groups[gid]; if (!g || g.left) return;
-    const x = { id: crypto.randomUUID(), peer: gid, out: true, body, ts: Date.now(), st: "P", kind, dur: dur || 0, exp: 0, from: me.id, ...(re ? { re } : {}) };
+    const x = { id: crypto.randomUUID(), peer: gid, out: true, body, ts: Date.now(), st: "P", kind, dur: dur || 0, exp: 0, from: me.id, ...(re ? { re } : {}), ...(isFile(kind) ? { sz: bytes.length } : {}) };
     if (bytes) await put("m:" + x.id, bytes);
     msgs.push(x); await saveMsgs(); sentNow();
     const to = g.members.map((y) => y.id).filter((i) => i !== me.id);
@@ -910,12 +931,13 @@
     else {
       const x = msgs.find((y) => y.id === o.m); if (!x) return dropOut(o);
       const gh = x.peer.slice(2);
+      if (isFile(x.kind) && contacts[o.to] && !contacts[o.to].files) return; // ينتظر تحديث همس لديه
       if (x.kind === "TEXT") inners = [{ k: "text", g: gh, id: x.id, body: x.body, ts: x.ts, ...(x.re ? { re: x.re } : {}) }];
       else {
         const bytes = await get("m:" + x.id); if (!bytes) return dropOut(o);
-        const n = Math.ceil(bytes.length / CHUNK);
-        inners = [{ k: "media", g: gh, id: x.id, kind: x.kind, ts: x.ts, n, dur: x.dur || 0 }];
-        for (let i = 0; i < n; i++) inners.push({ k: "chunk", g: gh, id: x.id, i, d: b64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) });
+        const n = Math.ceil(bytes.length / chunkOf(x.kind));
+        inners = [{ k: "media", g: gh, id: x.id, kind: x.kind, ts: x.ts, n, dur: x.dur || 0, ...(x.kind === "FILE" ? { nm: x.body } : {}) }];
+        for (let i = 0; i < n; i++) inners.push({ k: "chunk", g: gh, id: x.id, i, d: b64(bytes.subarray(i * chunkOf(x.kind), (i + 1) * chunkOf(x.kind))) });
       }
     }
     try { peerPub(o.to); } catch (e) { return dropOut(o); }
@@ -1022,16 +1044,16 @@
           await groupAck(from, gh, id);
         } else if (inner.k === "media") {
           const n = +inner.n;
-          if (!["IMAGE", "VOICE"].includes(inner.kind) || !(n >= 1 && n <= MAX_CHUNKS)) return;
+          if (!okMedia(inner.kind, n)) return;
           if (msgs.some((x) => x.id === id)) return groupAck(from, gh, id);
-          await beginIncoming(gid + "|" + from + ":" + id, { kind: inner.kind, ts: +inner.ts || Date.now(), dur: +inner.dur || 0, ttl: 0, parts: new Array(n), got: 0 });
+          await beginIncoming(gid + "|" + from + ":" + id, { kind: inner.kind, ts: +inner.ts || Date.now(), dur: +inner.dur || 0, ttl: 0, parts: new Array(n), got: 0, name: inner.kind === "FILE" ? cleanName(inner.nm) : "" });
         } else {
           const key = gid + "|" + from + ":" + id, inc = incoming[key];
           if (!inc) return;
           const all = await addPart(key, +inner.i, inner.d);
           if (all) {
             await put("m:" + id, all);
-            msgs.push({ id, peer: gid, out: false, body: "", ts: inc.ts, st: "R", kind: inc.kind, dur: inc.dur, exp: 0, from });
+            msgs.push({ id, peer: gid, out: false, body: inc.name || "", ts: inc.ts, st: "R", kind: inc.kind, dur: inc.dur, ...(isFile(inc.kind) ? { sz: all.length } : {}), exp: 0, from });
             await saveMsgs(); notify();
             await dropPartial(key);
             await groupAck(from, gh, id);
@@ -1141,12 +1163,14 @@
     await saveMsgs(); flushSoon(); sentNow();
   }
 
-  async function sendMedia(id, kind, bytes, dur) {
-    if (!bytes.length || bytes.length > CHUNK * MAX_CHUNKS) return toast(t.tooBig);
-    if (id.startsWith("L:")) return broadcast(id, "", kind, bytes, dur);
-    if (id.startsWith("G:")) return sendGroupMessage(id, "", kind, bytes, dur);
+  // للمجموعات الكبيرة حد أقل: كل عضو تصله نسخة مستقلة
+  const maxFile = (id) => ((groups[id] ? groups[id].members.length - 1 : lists[id] ? lists[id].members.length : 1) > 5 ? 4000000 : MAX_FILE);
+  async function sendMedia(id, kind, bytes, dur, name = "") {
+    if (!bytes.length || bytes.length > (isFile(kind) ? MAX_FILE : CHUNK * MAX_CHUNKS)) return toast(t.tooBig);
+    if (id.startsWith("L:")) return broadcast(id, name, kind, bytes, dur);
+    if (id.startsWith("G:")) return sendGroupMessage(id, name, kind, bytes, dur);
     const ttl = contacts[id].ttl || 0;
-    const x = { id: crypto.randomUUID(), peer: id, out: true, body: "", ts: Date.now(), st: "P", kind, dur: dur || 0, exp: expiryFor(ttl) };
+    const x = { id: crypto.randomUUID(), peer: id, out: true, body: name, ts: Date.now(), st: "P", kind, dur: dur || 0, exp: expiryFor(ttl), ...(isFile(kind) ? { sz: bytes.length } : {}) };
     await put("m:" + x.id, bytes);
     msgs.push(x); await saveMsgs(); flushSoon(); sentNow();
   }
@@ -1210,6 +1234,54 @@
     }
   }
 
+  // ---------- الفيديو والملفات (v0.11) ----------
+  // حذف الموقع وبيانات الجهاز من MP4/MOV: نحوّل صناديقها إلى «free» ونملؤها أصفاراً، دون تغيير حجم الملف
+  function scrubMp4(b) {
+    const dv = new DataView(b.buffer, b.byteOffset, b.length), type = (p) => String.fromCharCode(b[p], b[p + 1], b[p + 2], b[p + 3]);
+    const walk = (p, end, depth) => {
+      let moov = false;
+      while (p + 8 <= end) {
+        let len = dv.getUint32(p), head = 8; const ty = type(p + 4);
+        if (len === 1) { if (p + 16 > end) return false; len = dv.getUint32(p + 8) * 4294967296 + dv.getUint32(p + 12); head = 16; } else if (len === 0) len = end - p;
+        if (len < head || len > end - p) return false;
+        if (["udta", "meta", "uuid", "XMP_"].includes(ty)) { b.set([102, 114, 101, 101], p + 4); b.fill(0, p + head, p + len); }
+        else if ((ty === "moov" && depth === 0) || (ty === "trak" && depth === 1)) { if (!walk(p + head, p + len, depth + 1)) return false; if (ty === "moov") moov = true; }
+        p += len;
+      }
+      return depth > 0 || moov;
+    };
+    return b.length > 16 && type(4) === "ftyp" && walk(0, b.length, 0);
+  }
+  const videoDur = (blob) => new Promise((res) => {
+    const v = document.createElement("video"), u = URL.createObjectURL(blob), end = (d) => { clearTimeout(h); URL.revokeObjectURL(u); res(d); };
+    const h = setTimeout(() => end(0), 6000);
+    v.preload = "metadata"; v.muted = true; v.onloadedmetadata = () => end(isFinite(v.duration) ? Math.round(v.duration * 1000) : 0); v.onerror = () => end(0); v.src = u;
+  });
+  async function pickedVideo(id, f) {
+    const max = maxFile(id);
+    if (f.size > max) return toast(t.videoBig(max / 1e6));
+    const b = new Uint8Array(await f.arrayBuffer());
+    if (!scrubMp4(b)) return toast(t.videoBad); // صيغة لا نستطيع حذف الموقع منها
+    await sendMedia(id, "VIDEO", b, await videoDur(new Blob([b], { type: "video/mp4" })));
+    refresh(true);
+  }
+  async function pickedFile(id, f) {
+    const max = maxFile(id), name = cleanName(f.name);
+    if (f.size > max) return toast(t.tooBigMax(max / 1e6));
+    if (!f.size) return toast(t.videoBad);
+    dialog(t.fileQ, el("div", {}, el("b", { class: "fname", dir: "auto" }, name), el("p", { class: "muted small" }, el("bdi", { dir: "ltr" }, sizeText(f.size))), el("p", { class: "muted small" }, t.fileNote)),
+      [[t.cancel], [t.send, () => run(async () => { await sendMedia(id, "FILE", new Uint8Array(await f.arrayBuffer()), 0, name); refresh(true); }), "primary"]]);
+  }
+  async function saveMedia(x) {
+    const u = await mediaUrl(x); if (!u) return;
+    const a = el("a", { href: u, download: x.kind === "FILE" ? cleanName(x.body) : "hams-" + x.ts + (x.kind === "VIDEO" ? ".mp4" : ".jpg") });
+    document.body.append(a); a.click(); a.remove();
+  }
+  function fileDialog(x) {
+    dialog(null, el("div", {}, el("b", { class: "fname", dir: "auto" }, x.body), el("p", { class: "muted small" }, el("bdi", { dir: "ltr" }, sizeText(x.sz || 0))), el("p", { class: "small" }, isProgram(x.body) ? t.fileProgram : t.fileOpenNote)),
+      [[t.cancel], [t.fileSave, () => saveMedia(x), "primary"]]);
+  }
+
   let rec = null;
   async function toggleRecord(id) {
     if (rec) { rec.r.stop(); return; }
@@ -1236,7 +1308,7 @@
     if (blobUrls[x.id]) return blobUrls[x.id];
     const b = await get("m:" + x.id);
     if (!b) return null;
-    const type = x.kind === "IMAGE" ? "image/jpeg" : (b[4] === 0x66 && b[5] === 0x74 ? "audio/mp4" : "audio/webm");
+    const type = x.kind === "FILE" ? "application/octet-stream" : x.kind === "VIDEO" ? "video/mp4" : x.kind === "IMAGE" ? "image/jpeg" : (b[4] === 0x66 && b[5] === 0x74 ? "audio/mp4" : "audio/webm");
     return (blobUrls[x.id] = URL.createObjectURL(new Blob([b], { type })));
   }
 
@@ -1374,7 +1446,7 @@
         return el("li", { onclick: () => openChat(id) },
           el("span", { class: "avatar" }, id.startsWith("G:") ? "👥" : id.startsWith("L:") ? "📢" : initial(name)),
           el("div", { class: "grow" }, el("b", { class: "ellip" }, name + ((contacts[id] || {}).mute ? " 🔕" : "")),
-            el("div", { class: "muted ellip" }, last ? who + (last.kind === "CALL" ? "📞 " + callText(last) : last.kind === "IMAGE" ? "📷 " + t.photo : last.kind === "VOICE" ? "🎤 " + t.voice : last.body) : "")),
+            el("div", { class: "muted ellip" }, last ? who + (last.kind === "CALL" ? "📞 " + callText(last) : last.kind === "IMAGE" ? "📷 " + t.photo : last.kind === "VOICE" ? "🎤 " + t.voice : last.kind === "VIDEO" ? "🎥 " + t.video : last.kind === "FILE" ? "📎 " + last.body : last.body) : "")),
           u ? el("span", { class: "badge" }, String(u)) : last ? el("span", { class: "muted small" }, fmtTime(last.ts)) : null);
       })) : el("p", { class: "empty muted" }, t.noChats));
   }
@@ -1548,6 +1620,12 @@
       else dialog(t.imgQuality, el("p", { class: "muted small" }, t.imgNote), [[t.cancel], [t.imgHd, () => go(true)], [t.imgNormal, () => go(false), "primary"]]);
     });
 
+    const vfile = el("input", { type: "file", accept: "video/*", hidden: true }), afile = el("input", { type: "file", hidden: true });
+    vfile.addEventListener("change", () => { const f = vfile.files[0]; vfile.value = ""; if (f) run(() => pickedVideo(id, f)); });
+    afile.addEventListener("change", () => { const f = afile.files[0]; afile.value = ""; if (f) pickedFile(id, f); });
+    const attach = () => dialog(t.attach, el("div", { class: "attach-row" }, [["📷", t.photoNew, file], ["🎥", t.video, vfile], ["📎", t.file, afile]].map(([i, n, inp]) =>
+      el("button", { onclick: (e) => { e.target.closest(".dlg-bg").remove(); inp.click(); } }, el("span", {}, i), n))), [[t.cancel]]);
+
     const back = el("button", { class: "icon", "aria-label": "back", onclick: () => { view = { name: "home" }; render(); } }, lang === "ar" ? "→" : "←");
     const openInfo = () => { view = { name: "ginfo", id }; render(); };
     const header = c ? el("header", {}, back,
@@ -1572,8 +1650,8 @@
         : quoteEl(id, quoteOf(barMsg), "grow"),
       el("button", { class: "icon", "aria-label": t.cancel, onclick: () => { if (editing[id]) draft[id] = ""; delete editing[id]; delete replyTo[id]; render(true); } }, "✕"));
     const composer = g && g.left ? el("div", { class: "composer muted center" }, t.leftNote) : el("div", { class: "composer" },
-        file,
-        el("button", { class: "icon", "aria-label": t.photo, onclick: () => file.click() }, "📷"),
+        file, vfile, afile,
+        el("button", { class: "icon attach", "aria-label": t.attach, onclick: attach }, "📎"),
         rec ? null : el("button", { class: "icon emoji-btn" + (panel ? " on" : ""), "aria-label": t.emojiOpen, onclick: () => { setPanel(panel ? "" : "e"); if (!panel) ta.focus(); } }, "🙂"),
         rec ? el("button", { class: "rec grow", onclick: () => toggleRecord(id) }, "● " + t.recording) : ta,
         !rec && window.MediaRecorder ? el("button", { class: "icon", "aria-label": t.voice, onclick: () => toggleRecord(id) }, "🎤") : null,
@@ -1647,7 +1725,7 @@
   const replyTo = {}, editing = {};
   function quoteEl(conv, re, cls) {
     const who = re.f && re.f === me.id ? t.you : conv.startsWith("G:") ? memberName(conv, re.f) : (contacts[re.f] ? contacts[re.f].name : convName(conv));
-    const snip = re.k === "IMAGE" ? "📷 " + t.photo : re.k === "VOICE" ? t.voiceShort : re.t;
+    const snip = re.k === "IMAGE" ? "📷 " + t.photo : re.k === "VOICE" ? t.voiceShort : re.k === "VIDEO" ? "🎥 " + t.video : re.k === "FILE" ? "📎 " + re.t : re.t;
     return el("div", { class: "quote " + (cls || ""), onclick: (e) => { e.stopPropagation();
       const target = document.querySelector('.msgs [data-mid="' + CSS.escape(re.i) + '"]');
       if (target) { target.scrollIntoView({ block: "center", behavior: "smooth" }); target.classList.add("flash"); setTimeout(() => target.classList.remove("flash"), 1200); } } },
@@ -1656,13 +1734,14 @@
   const focusComposer = () => setTimeout(() => { const c = $("#composer"); if (c) { c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }, 30);
   function msgMenu(x) {
     const id = x.peer, btns = [[t.cancel]];
+    if (isFile(x.kind) && !x.deleted) btns.push([t.fileSave, () => (x.kind === "FILE" ? fileDialog(x) : saveMedia(x))]);
     if (canDeleteForAll(x)) btns.push([t.delForAll, () => askDeleteForAll(x), "danger-text text"]);
     if (canEdit(x)) btns.push([t.edit, () => { editing[id] = x.id; delete replyTo[id]; draft[id] = x.body; render(true); focusComposer(); }]);
     if (canReply(x)) btns.push([t.reply, () => { replyTo[id] = x.id; if (editing[id]) draft[id] = ""; delete editing[id]; render(true); focusComposer(); }, "primary"]);
     const mine = (x.rx || {})[me.id];
     const row = canReply(x) ? el("div", { class: "rx-row", role: "group", "aria-label": t.reactTitle }, REACTS.map((e) => el("button", { class: mine === e ? "on" : "", "aria-label": e,
       onclick: (ev) => { ev.target.closest(".dlg-bg").remove(); run(async () => { await setReact(x.id, e); refresh(); }); } }, e))) : null;
-    dialog(t.msgActions, el("div", {}, row, el("p", { class: "muted small ellip" }, x.kind === "TEXT" ? x.body : x.kind === "IMAGE" ? "📷 " + t.photo : t.voiceShort)), btns);
+    dialog(t.msgActions, el("div", {}, row, el("p", { class: "muted small ellip" }, x.kind === "TEXT" ? x.body : x.kind === "IMAGE" ? "📷 " + t.photo : x.kind === "VIDEO" ? "🎥 " + t.video : x.kind === "FILE" ? "📎 " + x.body : t.voiceShort)), btns);
   }
   function askDeleteForAll(x) {
     dialog(null, el("p", {}, t.delForAllQ), [[t.cancel], [t.delForAll, () => run(async () => { await deleteForAll(x.id); refresh(); }), "danger"]]);
@@ -1673,12 +1752,16 @@
     if (x.deleted) content = el("div", { class: "txt deleted" }, "🚫 " + t.msgDeleted);
     else if (x.kind === "CALL") content = el("div", { class: "txt" }, (x.body === "ok" ? "📞 " : "📵 ") + callText(x));
     else if (x.kind === "TEXT") content = el("div", {}, x.re ? quoteEl(x.peer, x.re) : null, !x.re && emojiOnly(x.body) ? bigEmoji(x.body) : el("div", { class: "txt", dir: "auto" }, x.body));
+    else if (x.kind === "FILE") content = el("button", { class: "filebox", onclick: (e) => { e.stopPropagation(); if (!b._held) fileDialog(x); } }, el("span", { class: "fic" }, "📎"),
+      el("span", { class: "fmeta" }, el("b", { class: "fname", dir: "auto" }, x.body), el("small", { dir: "ltr" }, sizeText(x.sz || 0))));
     else {
       const holder = el("div", { class: "media" });
       mediaUrl(x).then((u) => {
         if (!u) return;
         if (x.kind === "IMAGE") holder.append(el("img", { src: u, alt: t.photo, onload: toEnd, onclick: (e) => { e.stopPropagation();
           dialog(null, el("img", { src: u, class: "full" }), canDel ? [[t.delForAll, () => askDeleteForAll(x), "text danger-text"], [t.close]] : [[t.close]]); } }));
+        else if (x.kind === "VIDEO") holder.append(el("video", { src: u + "#t=0.1", controls: true, playsinline: true, preload: "metadata", onloadedmetadata: toEnd, onclick: (e) => e.stopPropagation(),
+          onerror: () => { if (!holder.querySelector(".vno")) { holder.replaceChildren(el("div", { class: "txt vno" }, "🎥 " + t.videoNoPlay)); } } }));
         else holder.append(el("audio", { src: u, controls: true, preload: "metadata", onclick: (e) => e.stopPropagation() }));
       });
       content = holder;
@@ -1703,7 +1786,7 @@
   }
   function metaText(x) {
     const status = x.out && !x.deleted && x.kind !== "CALL" ? (x.st === "D" ? "✓✓" : x.st === "S" ? "✓" : "🕓") : "";
-    return (x.ed && !x.deleted ? t.edited + " · " : "") + (x.exp ? "⏱ " : "") + fmtTime(x.ts) + " " + status;
+    return (x.ed && !x.deleted ? t.edited + " · " : "") + (x.exp ? "⏱ " : "") + fmtTime(x.ts) + " " + status + (waitsUpdate(x) ? " " + t.waitUpdate : "");
   }
   // نعيد استخدام الفقاعة إن لم يتغير محتواها: لا تومض الصور ولا يتوقف الصوت ولا تقفز المحادثة مع كل تحديث
   const bubbles = new Map();
@@ -1794,7 +1877,7 @@
       gout = (await get("gout")) || [];
       const pr = (await get("pres")) || {};
       presToken = /^[0-9a-f]{64}$/.test(pr.t || "") ? pr.t : "";
-      presSent = Array.isArray(pr.s) ? pr.s : [];
+      presSent = Array.isArray(pr.s) && pr.v >= 1 ? pr.s : []; // v=1: نخبر الأصدقاء أننا نستقبل الملفات
       await loadPartials();
       sweep();
     }

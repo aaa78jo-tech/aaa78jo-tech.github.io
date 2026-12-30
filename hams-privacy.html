@@ -38,9 +38,9 @@
 
   <h2>أين تُحفظ بياناتك</h2>
   <ul>
-    <li>اسمك الظاهر، ومفتاح التشفير الخاص بك، وجهات الاتصال، والرسائل والصور والرسائل الصوتية: كلها تُحفظ <strong>على هاتفك فقط</strong>، مشفّرة بمفتاح محمي داخل نظام Android Keystore.</li>
+    <li>اسمك الظاهر، ومفتاح التشفير الخاص بك، وجهات الاتصال، والرسائل والصور والفيديوهات والملفات والرسائل الصوتية: كلها تُحفظ <strong>على هاتفك فقط</strong>، مشفّرة بمفتاح محمي داخل نظام Android Keystore.</li>
     <li>إذا فعّلت «الرسائل المختفية» في محادثة، تُحذف الرسائل الجديدة فيها من الهاتفين بعد المدة التي تختارها.</li>
-    <li>عند حذف رسالة أو صورة أو تسجيل صوتي، يُكتب فوق الملف ببيانات عشوائية قبل حذفه.</li>
+    <li>عند حذف صورة أو فيديو أو ملف أو تسجيل صوتي، يُكتب فوق بدايته (وفيها مفتاح تشفيره) ببيانات عشوائية قبل حذفه، فلا يمكن فك ما بقي منه.</li>
     <li>لا يتم عمل نسخة احتياطية سحابية لهذه البيانات.</li>
     <li>عند حذف التطبيق تُحذف كل هذه البيانات نهائياً ولا يمكن استعادتها.</li>
   </ul>
@@ -60,6 +60,7 @@
     <li><strong>الكاميرا:</strong> لمسح رمز QR الخاص بصديقك فقط. لا تُلتقط أو تُحفظ أي صور.</li>
     <li><strong>الميكروفون:</strong> يُستخدم فقط أثناء تسجيلك رسالة صوتية بنفسك، أو أثناء مكالمة صوتية بدأتها أو رددت عليها. الصوت يصل مشفّراً إلى صديقك فقط.</li>
     <li><strong>الصور:</strong> تختار الصورة بنفسك من منتقي الصور في النظام، ولا يطلب التطبيق صلاحية الوصول إلى معرض صورك. تُزال بيانات الصورة المخفية (مثل الموقع) قبل إرسالها.</li>
+    <li><strong>الفيديو والملفات:</strong> تختارها بنفسك من منتقي النظام بلا أي صلاحية إضافية. يُصغَّر الفيديو على هاتفك وتُزال منه بيانات الموقع والجهاز. أما الملفات العادية فتُرسل كما هي، مشفّرة. إذا فتحت ملفاً في تطبيق آخر أو حفظته على هاتفك، تصبح تلك النسخة خارج حماية همس.</li>
     <li><strong>الإشعارات والخدمة في الخلفية:</strong> عند وصول رسالة يُظهر التطبيق إشعاراً باسم المرسل فقط دون نص الرسالة. وأثناء تشغيلك «الظهور» يعمل في الخلفية ليستقبل رسائل القريبين. وعند ورود مكالمة تظهر شاشة الرنين باسم المتصل، حتى فوق شاشة القفل، ويبقى إشعار ظاهر طوال المكالمة.</li>
     <li><strong>الإنترنت:</strong> يُستخدم فقط إذا فعّلت «التواصل عبر الإنترنت»، لإرسال واستلام الرسائل المشفّرة من صندوق البريد الأعمى (كل 15 دقيقة تقريباً في الخلفية، أو فوراً مع ميزة «وصول فوري للرسائل»).</li>
   </ul>
@@ -123,9 +124,9 @@
 
   <h2>Where your data is stored</h2>
   <ul>
-    <li>Your display name, your encryption key, your contacts, your messages, photos and voice messages are stored <strong>only on your phone</strong>, encrypted with a key protected by the Android Keystore.</li>
+    <li>Your display name, your encryption key, your contacts, your messages, photos, videos, files and voice messages are stored <strong>only on your phone</strong>, encrypted with a key protected by the Android Keystore.</li>
     <li>If you turn on “Disappearing messages” in a chat, new messages in it are deleted from both phones after the time you choose.</li>
-    <li>When a message, photo or voice recording is deleted, the file is overwritten with random data before it is removed.</li>
+    <li>When a photo, video, file or voice recording is deleted, its beginning (which holds its encryption key) is overwritten with random data before it is removed, so what is left cannot be decrypted.</li>
     <li>This data is not backed up to the cloud.</li>
     <li>Uninstalling the app permanently deletes all of it; it cannot be recovered.</li>
   </ul>
@@ -145,6 +146,7 @@
     <li><strong>Camera:</strong> only to scan your friend's QR code. No photos are taken or saved.</li>
     <li><strong>Microphone:</strong> used only while you record a voice message yourself, or during a voice call you started or answered. The audio goes, encrypted, only to your friend.</li>
     <li><strong>Photos:</strong> you pick a photo yourself in the system photo picker; the app does not ask for access to your gallery. Hidden photo data (such as location) is removed before sending.</li>
+    <li><strong>Videos and files:</strong> you pick them yourself in the system picker, with no extra permission. Videos are made smaller on your phone and their location and device data are removed. Other files are sent exactly as they are, encrypted. If you open a file in another app or save it to your phone, that copy is outside Whispers’ protection.</li>
     <li><strong>Notifications and background service:</strong> when a message arrives, the app shows a notification with the sender’s name only, never the message text. While “Visible” is on, it runs in the background to receive messages from friends nearby. For an incoming call, a ringing screen shows the caller’s name, also over the lock screen, and a notification stays visible for the whole call.</li>
     <li><strong>Internet:</strong> used only if you turn on “Internet messaging”, to send and receive encrypted messages through the blind mailbox (about every 15 minutes in the background, or right away with “Instant messages”).</li>
   </ul>
